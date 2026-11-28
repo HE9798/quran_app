@@ -782,11 +782,7 @@ class _CompanionCard extends StatelessWidget {
       listenable: CompanionStore.instance,
       builder: (context, _) {
         final c = CompanionStore.instance;
-        final details = [
-          context.tr('${c.coins} coins', '${context.n(c.coins)} عملة'),
-          if (c.streak > 0)
-            context.tr('${c.streak}-day streak', '${context.n(c.streak)} يوم متتالي'),
-        ].join(' · ');
+        final details = context.tr('${c.coins} coins', '${context.n(c.coins)} عملة');
         return Material(
           color: p.surface,
           shape: RoundedRectangleBorder(
@@ -811,11 +807,6 @@ class _CompanionCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr('Your companion', 'رفيقك'),
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
                           c.displayName(context.isArabic),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -823,6 +814,20 @@ class _CompanionCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(details, style: TextStyle(fontSize: 13, color: p.muted)),
+                        const SizedBox(height: 4),
+                        // for now the companion only gives reminders
+                        Text(
+                          context.tr(
+                            'Customization and coins system are a work in progress and will come in future updates',
+                            'التخصيص ونظام العملات قيد التطوير وسيأتيان في تحديثات قادمة',
+                          ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
                       ],
                     ),
                   ),

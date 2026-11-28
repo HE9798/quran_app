@@ -112,6 +112,9 @@ class CompanionStore extends ChangeNotifier {
     if (active) since ??= _today;
     if (!chosen) type = s.type;
     bubbles = s.bubbles;
+    // Bubbles are part of the companion (there is no switch for them any
+    // more): if they were turned off before, turn them back on.
+    if (!bubbles) await setBubbles(true);
     if (active) await claimTasbeeh();
     notifyListeners();
   }

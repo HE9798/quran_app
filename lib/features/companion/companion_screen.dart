@@ -77,8 +77,6 @@ class _CompanionScreenState extends State<CompanionScreen> {
                   _earn(context, p),
                   const SizedBox(height: 14),
                   _wardrobe(context, p),
-                  const SizedBox(height: 14),
-                  _settings(context, p),
                 ],
               ),
             ),
@@ -101,6 +99,17 @@ class _CompanionScreenState extends State<CompanionScreen> {
       child: Material(type: MaterialType.transparency, child: child),
     );
   }
+
+  /// "Work in progress", in a colour that stands out: for now the companion
+  /// only gives reminders; coins and the rest come in a later update.
+  Widget _wip(BuildContext context) => Text(
+        context.tr('Work in progress', 'قيد التطوير'),
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: Theme.of(context).colorScheme.error,
+        ),
+      );
 
   Widget _title(BuildContext context, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
@@ -261,50 +270,62 @@ class _CompanionScreenState extends State<CompanionScreen> {
     final s = _store.streak;
     final target = s < 7 ? 7 : (s < 30 ? 30 : null);
     final reward = target == 7 ? CompanionRewards.streak7 : CompanionRewards.streak30;
+    // shown, but switched off for now (work in progress)
     return _card(
       context,
       p,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _title(context, context.tr('Streak', 'الأيام المتتالية')),
-          Text(
-            context.tr('$s days in a row', '${context.n(s)} أيام متتالية'),
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Opacity(
+                  opacity: 0.4,
+                  child: _title(context, context.tr('Streak', 'الأيام المتتالية')),
+                ),
+              ),
+              _wip(context),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(
-            context.tr('Best: ${_store.bestStreak} days', 'الأفضل: ${context.n(_store.bestStreak)} يوم'),
-            style: TextStyle(fontSize: 12, color: p.muted),
+          Opacity(
+            opacity: 0.4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr('$s days in a row', '${context.n(s)} أيام متتالية'),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  context.tr('Best: ${_store.bestStreak} days', 'الأفضل: ${context.n(_store.bestStreak)} يوم'),
+                  style: TextStyle(fontSize: 12, color: p.muted),
+                ),
+                if (target != null) ...[
+                  const SizedBox(height: 12),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(value: s / target, minHeight: 8),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.tr('$target days = +$reward coins', '${context.n(target)} يوم = +${context.n(reward)} عملة'),
+                    style: TextStyle(fontSize: 12, color: p.muted),
+                  ),
+                ],
+              ],
+            ),
           ),
-          if (target != null) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(value: s / target, minHeight: 8),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              context.tr('$target days = +$reward coins', '${context.n(target)} يوم = +${context.n(reward)} عملة'),
-              style: TextStyle(fontSize: 12, color: p.muted),
-            ),
-          ],
         ],
       ),
     );
   }
 
   // ------------------------------------------------------------ how to earn
+  // The rewards (CompanionRewards) come back here when coins are ready.
   Widget _earn(BuildContext context, AppPalette p) {
-    Widget row(String text, String coins) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            children: [
-              Expanded(child: Text(text)),
-              Text(coins, style: const TextStyle(fontWeight: FontWeight.w800)),
-            ],
-          ),
-        );
     return _card(
       context,
       p,
@@ -312,17 +333,7 @@ class _CompanionScreenState extends State<CompanionScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _title(context, context.tr('How to earn coins', 'كيف تكسب العملات')),
-          row(context.tr('Pray on time (check in)', 'صلاة في وقتها (تسجيل)'), '+${context.n(CompanionRewards.prayerOnTime)}'),
-          row(context.tr('Pray later in its time', 'صلاة بعد أول وقتها'), '+${context.n(CompanionRewards.prayerLate)}'),
-          row(context.tr('Finish a whole surah', 'ختم سورة كاملة'), '+${context.n(CompanionRewards.surah)}'),
-          row(context.tr('Finish today\'s khatma part', 'إتمام ورد الختمة اليومي'), '+${context.n(CompanionRewards.khatmaDay)}'),
-          row(context.tr('A hifz session', 'جلسة حفظ'),
-              '+${context.n(CompanionRewards.hifzTried)} – ${context.n(CompanionRewards.hifzRemembered)}'),
-          row(context.tr('Morning or evening azkar', 'أذكار الصباح أو المساء'), '+${context.n(CompanionRewards.azkar)}'),
-          row(context.tr('A full Tasbeeh slider', 'اكتمال شريط التسبيح'),
-              context.tr('1 per 10', '١ لكل ١٠')),
-          row(context.tr('7-day streak', 'سبعة أيام متتالية'), '+${context.n(CompanionRewards.streak7)}'),
-          row(context.tr('30-day streak', 'ثلاثون يومًا متتالية'), '+${context.n(CompanionRewards.streak30)}'),
+          _wip(context),
         ],
       ),
     );
@@ -352,22 +363,6 @@ class _CompanionScreenState extends State<CompanionScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // --------------------------------------------------------------- settings
-  Widget _settings(BuildContext context, AppPalette p) {
-    return _card(
-      context,
-      p,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: SwitchListTile(
-        title: Text(context.tr('Speech bubbles', 'فقاعات الكلام')),
-        subtitle: Text(context.tr('Prayer times, unfinished azkar and encouragement',
-            'مواقيت الصلاة والأذكار غير المكتملة والتشجيع')),
-        value: _store.bubbles,
-        onChanged: _store.setBubbles,
       ),
     );
   }
