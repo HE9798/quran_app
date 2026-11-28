@@ -50,20 +50,38 @@ Future<void> main() async {
   runApp(const QuranApp());
 }
 
-/// The welcome message also shows when the app is opened again from the
-/// background (not only at a fresh start). Short trips away, like a quick
-/// look at the phone's settings, don't count.
+/// The welcome message also shows when the app is opened again, not only at
+/// a fresh start. The app keeps running in the background (the Quran player
+/// keeps it alive), so reopening it after a swipe from the recent apps is not
+/// a fresh start: it is noticed here instead.
+///  - closed (swiped away), then opened: always
+///  - left in the background: if away for [away] or more, so a quick look at
+///    the phone's settings (e.g. to allow a permission) doesn't count
 void _welcomeOnReturn() {
   const away = Duration(seconds: 30);
-  DateTime? hiddenAt;
+  DateTime? leftAt;
+  var closed = false;
   AppLifecycleListener(
-    onHide: () => hiddenAt = DateTime.now(),
-    onShow: () {
-      final since = hiddenAt;
-      hiddenAt = null;
-      if (since == null || DateTime.now().difference(since) < away) return;
-      final path = appRouter.routerDelegate.currentConfiguration.uri.path;
-      if (path != '/welcome') appRouter.push('/welcome?back=1');
+    onStateChange: (state) {
+      switch (state) {
+        case AppLifecycleState.hidden:
+        case AppLifecycleState.paused:
+          leftAt ??= DateTime.now();
+        case AppLifecycleState.detached:
+          leftAt ??= DateTime.now();
+          closed = true;
+        case AppLifecycleState.resumed:
+          final since = leftAt;
+          final wasClosed = closed;
+          leftAt = null;
+          closed = false;
+          if (since == null) return;
+          if (!wasClosed && DateTime.now().difference(since) < away) return;
+          final path = appRouter.routerDelegate.currentConfiguration.uri.path;
+          if (path != '/welcome') appRouter.push('/welcome?back=1');
+        case AppLifecycleState.inactive:
+          break;
+      }
     },
   );
 }
