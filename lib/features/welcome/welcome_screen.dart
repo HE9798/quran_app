@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/settings/app_settings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -10,6 +11,9 @@ import '../../core/theme/app_theme.dart';
 ///
 /// It moves on by itself after [_duration]. A thin bar fills meanwhile, so it
 /// never looks stuck; a tap anywhere skips it.
+///
+/// On a new install it first asks for the app's language (Arabic or English);
+/// the timer starts once it is chosen. It can be changed later in Settings.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key, this.back = false});
 
@@ -28,10 +32,23 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       AnimationController(vsync: this, duration: _duration)
         ..addStatusListener((status) {
           if (status == AnimationStatus.completed) _next();
-        })
-        ..forward();
+        });
 
+  /// New install: the language is asked before the timer starts.
+  bool _asking = !AppSettings.instance.languageChosen;
   bool _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_asking) _progress.forward();
+  }
+
+  void _choose(String code) {
+    AppSettings.instance.setLanguage(code);
+    setState(() => _asking = false);
+    _progress.forward();
+  }
 
   void _next() {
     if (_left || !mounted) return;
@@ -60,7 +77,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _next,
+      onTap: _asking ? null : _next,
       child: Scaffold(
         body: SafeArea(
           child: Center(
@@ -108,9 +125,10 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     ),
                     const SizedBox(height: 18),
 
-                    // English
+                    // English (left to right even when the app is in Arabic)
                     Text(
                       _english,
+                      textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
@@ -120,22 +138,25 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     ),
                     const SizedBox(height: 40),
 
-                    // fills while the message is read, then the app opens
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: SizedBox(
-                        width: 120,
-                        height: 3,
-                        child: AnimatedBuilder(
-                          animation: _progress,
-                          builder: (_, _) => LinearProgressIndicator(
-                            value: _progress.value,
-                            backgroundColor: p.border,
-                            color: scheme.primary,
+                    if (_asking)
+                      _LanguageChoice(onChoose: _choose)
+                    else
+                      // fills while the message is read, then the app opens
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: SizedBox(
+                          width: 120,
+                          height: 3,
+                          child: AnimatedBuilder(
+                            animation: _progress,
+                            builder: (_, _) => LinearProgressIndicator(
+                              value: _progress.value,
+                              backgroundColor: p.border,
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -143,6 +164,67 @@ class _WelcomeScreenState extends State<WelcomeScreen>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// New install: Arabic or English. Both lines are shown in both languages,
+/// since the user hasn't chosen yet.
+class _LanguageChoice extends StatelessWidget {
+  const _LanguageChoice({required this.onChoose});
+
+  final ValueChanged<String> onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Widget button(String code, String label, TextStyle style) => SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: FilledButton.tonal(
+        onPressed: () => onChoose(code),
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Text(label, style: style),
+      ),
+    );
+
+    return Column(
+      children: [
+        Text(
+          'اختر لغة التطبيق · Choose the app language',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: p.muted,
+          ),
+        ),
+        const SizedBox(height: 14),
+        button(
+          'ar',
+          'العربية',
+          AppTheme.arabic(
+            size: 20,
+            height: 1.2,
+          ).copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 10),
+        button(
+          'en',
+          'English',
+          const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'يمكنك تغييرها لاحقاً من الإعدادات\nYou can change it later in Settings',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, height: 1.6, color: p.muted),
+        ),
+      ],
     );
   }
 }

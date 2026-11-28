@@ -32,11 +32,13 @@ class AppSettings extends ChangeNotifier {
   double fontScale = 1.0;
   bool notifications = true; // master switch for every reminder
   bool vibration = true;
+
   /// One switch for every azkar alarm: morning, evening and the reminder
   /// about unfinished azkar.
   bool azkarAlarms = false;
   bool adhanSound = true; //      false = prayer notifications are silent
-  String adhanVoice = 'makkah'; // chosen adhan, independent of the Quran reciter
+  String adhanVoice =
+      'makkah'; // chosen adhan, independent of the Quran reciter
 
   // The three azkar alarms always go together (see [azkarAlarms]).
   bool get azkarMorning => azkarAlarms;
@@ -48,6 +50,11 @@ class AppSettings extends ChangeNotifier {
       : (darkMode ? ThemeMode.dark : ThemeMode.light);
 
   Locale get locale => Locale(languageCode);
+
+  /// False on a new install, until the user picks a language on the welcome
+  /// screen (or in Settings). If the saved settings can't be read, it is not
+  /// asked.
+  bool get languageChosen => _prefs?.containsKey(_kLang) ?? true;
   bool get isArabic => languageCode == 'ar';
 
   Future<void> load() async {
@@ -56,13 +63,16 @@ class AppSettings extends ChangeNotifier {
       followDevice = p.getBool(_kFollow) ?? followDevice;
       darkMode = p.getBool(_kDark) ?? darkMode;
       languageCode = p.getString(_kLang) ?? languageCode;
-      fontScale = (p.getDouble(_kFont) ?? fontScale)
-          .clamp(minFontScale, maxFontScale);
+      fontScale = (p.getDouble(_kFont) ?? fontScale).clamp(
+        minFontScale,
+        maxFontScale,
+      );
       notifications = p.getBool(_kNotif) ?? notifications;
       vibration = p.getBool(_kVibrate) ?? vibration;
       // Before the merge there were separate morning / evening switches:
       // if either was on, the merged switch starts on.
-      azkarAlarms = p.getBool(_kAzkar) ??
+      azkarAlarms =
+          p.getBool(_kAzkar) ??
           ((p.getBool(_kOldMorning) ?? false) ||
               (p.getBool(_kOldEvening) ?? false));
       adhanSound = p.getBool(_kAdhanSound) ?? adhanSound;
@@ -78,7 +88,10 @@ class AppSettings extends ChangeNotifier {
 
   Future<void> _saveBool(String key, bool value) async {
     try {
-      await (_prefs ??= await SharedPreferences.getInstance()).setBool(key, value);
+      await (_prefs ??= await SharedPreferences.getInstance()).setBool(
+        key,
+        value,
+      );
     } catch (_) {}
   }
 
