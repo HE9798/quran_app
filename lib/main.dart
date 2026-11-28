@@ -1,4 +1,5 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show GlobalCupertinoLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
@@ -26,10 +27,12 @@ Future<void> main() async {
   TasbeehWidget.restoreOverlay(); // brings the floating button back
   CompanionWidget.restore(); //      brings the companion back
   await AppSettings.instance.load(); // theme, language, font size, ...
-  await CompanionStore.instance.load(); // coins and streak (does nothing if Companion mode is off)
+  await CompanionStore.instance
+      .load(); // coins and streak (does nothing if Companion mode is off)
   await BookmarkStore.instance.load(); // saved pages + last read position
   await HadithBookmarkStore.instance.load(); // saved ahadeeth
-  await ReadingSources.instance.load(); // chosen tafsir / translation (lists refresh in the background)
+  await ReadingSources.instance
+      .load(); // chosen tafsir / translation (lists refresh in the background)
   try {
     await QuranAudioController.instance.init(); // saved reciter + player
   } catch (_) {}
@@ -43,7 +46,26 @@ Future<void> main() async {
   } catch (_) {
     // reminders are optional: the app must still start without them
   }
+  _welcomeOnReturn();
   runApp(const QuranApp());
+}
+
+/// The welcome message also shows when the app is opened again from the
+/// background (not only at a fresh start). Short trips away, like a quick
+/// look at the phone's settings, don't count.
+void _welcomeOnReturn() {
+  const away = Duration(seconds: 30);
+  DateTime? hiddenAt;
+  AppLifecycleListener(
+    onHide: () => hiddenAt = DateTime.now(),
+    onShow: () {
+      final since = hiddenAt;
+      hiddenAt = null;
+      if (since == null || DateTime.now().difference(since) < away) return;
+      final path = appRouter.routerDelegate.currentConfiguration.uri.path;
+      if (path != '/welcome') appRouter.push('/welcome?back=1');
+    },
+  );
 }
 
 class QuranApp extends StatelessWidget {
