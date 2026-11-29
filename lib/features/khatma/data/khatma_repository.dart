@@ -1,45 +1,17 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../quran/data/quran_index.dart';
 
 /// Finds which surah a mushaf page belongs to (needed to open the reader at
-/// a page). Uses Al-Quran Cloud: /page/{n}/quran-uthmani, saved after the
-/// first time. If there is no internet, a built-in table of surah start pages
-/// is used.
+/// a page), from the Quran shipped with the app, so it works offline. A
+/// built-in table of surah start pages is the fallback.
 class KhatmaRepository {
-  static const _key = 'khatma_page_surah_v1';
   static final _memory = <int, int>{};
 
   Future<int> surahForPage(int page) async {
     final cached = _memory[page];
     if (cached != null) return cached;
-
-    final prefs = await SharedPreferences.getInstance();
     try {
-      final saved = jsonDecode(prefs.getString(_key) ?? '{}') as Map<String, dynamic>;
-      final hit = saved['$page'];
-      if (hit is int) return _memory[page] = hit;
-    } catch (_) {}
-
-    try {
-      final response = await http
-          .get(Uri.parse('https://api.alquran.cloud/v1/page/$page/quran-uthmani'))
-          .timeout(const Duration(seconds: 15));
-      if (response.statusCode == 200) {
-        final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        final data = json['data'] as Map<String, dynamic>;
-        final ayahs = data['ayahs'] as List<dynamic>;
-        final surah = (ayahs.first as Map<String, dynamic>)['surah'] as Map<String, dynamic>;
-        final number = (surah['number'] as num).toInt();
-        _memory[page] = number;
-        try {
-          final saved = jsonDecode(prefs.getString(_key) ?? '{}') as Map<String, dynamic>;
-          saved['$page'] = number;
-          await prefs.setString(_key, jsonEncode(saved));
-        } catch (_) {}
-        return number;
-      }
+      final surah = await QuranIndex.surahOnPage(page);
+      if (surah != null) return _memory[page] = surah;
     } catch (_) {
       // use the table below
     }

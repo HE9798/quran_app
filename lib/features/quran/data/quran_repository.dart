@@ -1,14 +1,17 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'surah.dart';
 import 'surah_detail.dart';
 
-/// Loads Quran data from the free Al-Quran Cloud API
-/// (https://api.alquran.cloud) and keeps a saved copy on the phone.
+/// The Quran: the text, the English translation and Tafsir al-Muyassar all
+/// ship with the app (assets/quran, made by tool/build_quran.py from the
+/// Al-Quran Cloud API), so reading never needs internet. Downloading from
+/// https://api.alquran.cloud is kept only as a fallback.
 class QuranRepository {
   QuranRepository({http.Client? client}) : _client = client ?? http.Client();
 
@@ -24,8 +27,19 @@ class QuranRepository {
 
   // ------------------------------------------------------------ surah list
 
-  /// The 114 surahs. Never changes, so it is saved after the first download.
+  /// The 114 surahs, from the copy shipped with the app.
   Future<List<Surah>> getSurahs() async {
+    try {
+      return _list ??= _parseList(await rootBundle.loadString('assets/quran/surahs.json'));
+    } catch (_) {
+      return _downloadSurahs();
+    }
+  }
+
+  static List<Surah>? _list;
+
+  /// Fallback: the surah list from the API, saved after the first download.
+  Future<List<Surah>> _downloadSurahs() async {
     final prefs = await SharedPreferences.getInstance();
 
     final cached = prefs.getString(_listCacheKey);
@@ -55,10 +69,48 @@ class QuranRepository {
 
   // ---------------------------------------------------------- surah verses
 
-  /// All verses of one surah: Arabic + English translation + Arabic tafseer
-  /// in a single request. The result is saved in the app's cache folder
-  /// (files, not SharedPreferences, because a long surah is large).
+  /// All verses of one surah: Arabic + English translation + Arabic tafseer,
+  /// from the copy shipped with the app.
   Future<SurahDetail> getSurahDetail(int number) async {
+    try {
+      final name = number.toString().padLeft(3, '0');
+      return _parseBundled(number, await rootBundle.loadString('assets/quran/surah/$name.json'));
+    } catch (_) {
+      return _downloadDetail(number);
+    }
+  }
+
+  /// One surah file from assets/quran/surah:
+  /// {"s": surah info, "a": [[ayah, arabic, english, tafsir, page, juz, quarter], ...]}
+  SurahDetail _parseBundled(int number, String body) {
+    final json = jsonDecode(body) as Map<String, dynamic>;
+    final rows = (json['a'] as List<dynamic>).cast<List<dynamic>>();
+    if (rows.isEmpty) throw const FormatException('Empty surah');
+    final ayahs = <Ayah>[
+      for (final r in rows)
+        Ayah.fromEditions(
+          surahNumber: number,
+          arabic: {
+            'numberInSurah': r[0],
+            'text': r[1],
+            'page': r[4],
+            'juz': r[5],
+            'hizbQuarter': r[6],
+          },
+          translation: {'text': r[2]},
+          tafseer: {'text': r[3]},
+        ),
+    ];
+    return SurahDetail(
+      surah: Surah.fromJson(json['s'] as Map<String, dynamic>),
+      ayahs: ayahs,
+      quarterEnds: _quarterEnds(ayahs),
+    );
+  }
+
+  /// Fallback: all verses of one surah from the API in a single request,
+  /// saved in the app's cache folder.
+  Future<SurahDetail> _downloadDetail(int number) async {
     final file = _cacheFile(number);
 
     if (file != null && await file.exists()) {
@@ -117,9 +169,17 @@ class QuranRepository {
         ),
     ];
 
-    // A verse ends a quarter when the next verse is in a different quarter.
-    // (A quarter that ends exactly on the last verse of the surah cannot be
-    // seen from here, because the next verse belongs to the next surah.)
+    return SurahDetail(
+      surah: Surah.fromJson(editions.first),
+      ayahs: ayahs,
+      quarterEnds: _quarterEnds(ayahs),
+    );
+  }
+
+  /// A verse ends a quarter when the next verse is in a different quarter.
+  /// (A quarter that ends exactly on the last verse of the surah cannot be
+  /// seen from here, because the next verse belongs to the next surah.)
+  static Set<int> _quarterEnds(List<Ayah> ayahs) {
     final quarterEnds = <int>{};
     for (var i = 0; i + 1 < ayahs.length; i++) {
       final current = ayahs[i];
@@ -128,12 +188,7 @@ class QuranRepository {
         quarterEnds.add(current.numberInSurah);
       }
     }
-
-    return SurahDetail(
-      surah: Surah.fromJson(editions.first),
-      ayahs: ayahs,
-      quarterEnds: quarterEnds,
-    );
+    return quarterEnds;
   }
 
   // ----------------------------------------------------------------- utils

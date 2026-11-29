@@ -12,6 +12,7 @@ import '../../features/dua/dua_screen.dart';
 import '../../features/khatma/khatma_dua_screen.dart';
 import '../../features/khatma/khatma_screen.dart';
 import '../../features/prayer_times/prayer_screen.dart';
+import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/tools/calendar_screen.dart';
 import '../../features/tools/manasik/manasik_screen.dart';
@@ -96,6 +97,10 @@ final appRouter = GoRouter(
                 GoRoute(
                   path: 'dua',
                   builder: (context, state) => const DuaScreen(),
+                ),
+                GoRoute(
+                  path: 'search',
+                  builder: (context, state) => const SearchScreen(),
                 ),
                 GoRoute(
                   path: 'companion',

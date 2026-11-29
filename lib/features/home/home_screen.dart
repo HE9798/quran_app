@@ -28,7 +28,9 @@ class HomeScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       children: const [
         _Header(),
-        SizedBox(height: 20),
+        SizedBox(height: 16),
+        _SearchBar(), // opens the search page
+        SizedBox(height: 16),
         _NextPrayerCard(),
         SizedBox(height: 20),
         _ContinueReadingCard(),
@@ -37,6 +39,47 @@ class HomeScreen extends StatelessWidget {
         SizedBox(height: 20),
         _HadithOfTheDay(),
       ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- search
+
+/// Looks like a search box; tapping it opens the search page.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Material(
+      color: p.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: p.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => context.go('/search'),
+        child: SizedBox(
+          height: 50,
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              Icon(Icons.search_rounded, color: p.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  context.tr('Search the Quran, duas, athkar…', 'ابحث في القرآن والأدعية والأذكار…'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15, color: p.muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

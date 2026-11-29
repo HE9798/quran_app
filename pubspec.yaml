@@ -51,6 +51,7 @@ dependencies:
   audio_service: ^0.18.19
   flutter_localizations:
     sdk: flutter
+  url_launcher: ^6.3.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -80,6 +81,8 @@ flutter:
     - assets/hadith/
     - assets/manasik/
     - assets/dua/
+    - assets/quran/
+    - assets/quran/surah/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
