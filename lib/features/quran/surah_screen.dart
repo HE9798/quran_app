@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'data/quran_index.dart';
+import 'mushaf/mushaf_fonts.dart';
+import 'mushaf/mushaf_page_view.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,10 +84,11 @@ class _SurahScreenState extends State<SurahScreen> {
   void _retry() =>
       setState(() => _future = _repo.getSurahDetail(widget.number));
 
-  void _goToSurah(int number, bool atEnd) {
+  void _goToSurah(int number, bool atEnd, {int? page}) {
     // the Khatma's reader stays on top of the Khatma page
     final base = widget.fromKhatma ? '/khatma/surah' : '/quran/surah';
-    context.go('$base/$number${atEnd ? '?end=1' : ''}');
+    final query = page != null ? '?page=$page' : (atEnd ? '?end=1' : '');
+    context.go('$base/$number$query');
   }
 
   @override
@@ -208,7 +212,7 @@ class _SurahReader extends StatefulWidget {
   final bool startAtEnd;
   final bool fromKhatma;
   final Map<int, Surah> names;
-  final void Function(int surah, bool atEnd) onGoToSurah;
+  final void Function(int surah, bool atEnd, {int? page}) onGoToSurah;
 
   @override
   State<_SurahReader> createState() => _SurahReaderState();
@@ -234,6 +238,16 @@ class _SurahReaderState extends State<_SurahReader> {
 
   final _audio = QuranAudioController.instance;
   int? _lastAudioAyah;
+
+  /// The printed mushaf view instead of the text view (MushafFonts).
+  final _mushaf = MushafFonts.instance;
+  late bool _mushafView = _mushaf.view;
+
+  void _onMushaf() {
+    if (mounted && _mushaf.view != _mushafView) {
+      setState(() => _mushafView = _mushaf.view);
+    }
+  }
 
   /// The verse being recited, only when it is in THIS surah.
   int? get _playingVerse =>
@@ -263,6 +277,7 @@ class _SurahReaderState extends State<_SurahReader> {
 
     _lastAudioAyah = _playingVerse;
     _audio.addListener(_onAudio);
+    _mushaf.addListener(_onMushaf);
 
     // remember where we are (after the first frame, not during build)
     WidgetsBinding.instance.addPostFrameCallback((_) => _saveLastRead());
@@ -278,6 +293,7 @@ class _SurahReaderState extends State<_SurahReader> {
   @override
   void dispose() {
     _audio.removeListener(_onAudio);
+    _mushaf.removeListener(_onMushaf);
     _controller.dispose();
     for (final r in _recognizers.values) {
       r.dispose();
@@ -518,15 +534,42 @@ class _SurahReaderState extends State<_SurahReader> {
     final number = widget.detail.surah.number;
     if (_hasPrev && i == 0) {
       _leaving = true;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => widget.onGoToSurah(number - 1, true),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _leave(number, forward: false));
     } else if (_hasNext && i == _total - 1) {
       _leaving = true;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => widget.onGoToSurah(number + 1, false),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _leave(number, forward: true));
     }
+  }
+
+  /// Opens the next / previous surah. In the mushaf view a printed page can
+  /// hold the end of one surah and the start of the next (or several short
+  /// surahs): go on to the next printed page instead of showing it again.
+  Future<void> _leave(int number, {required bool forward}) async {
+    if (!_mushafView) {
+      widget.onGoToSurah(forward ? number + 1 : number - 1, !forward);
+      return;
+    }
+    try {
+      final ranges = await QuranIndex.surahPages();
+      if (forward) {
+        final last = _pages.last.number;
+        for (var s = number + 1; s <= 114; s++) {
+          if (ranges[s]!.last > last) {
+            widget.onGoToSurah(s, false, page: ranges[s]!.first > last ? null : last + 1);
+            return;
+          }
+        }
+      } else {
+        final first = _pages.first.number;
+        for (var s = number - 1; s >= 1; s--) {
+          if (ranges[s]!.first < first) {
+            widget.onGoToSurah(s, true, page: ranges[s]!.last < first ? null : first - 1);
+            return;
+          }
+        }
+      }
+    } catch (_) {}
+    widget.onGoToSurah(forward ? number + 1 : number - 1, !forward);
   }
 
   @override
@@ -560,6 +603,14 @@ class _SurahReaderState extends State<_SurahReader> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  _BarButton(
+                    icon: _mushafView ? Icons.notes_rounded : Icons.auto_stories_rounded,
+                    tooltip: _mushafView
+                        ? context.tr('Text view', 'عرض النص')
+                        : context.tr('Mushaf view', 'عرض المصحف'),
+                    onPressed: () => toggleMushafView(context),
+                  ),
+                  const SizedBox(width: 8),
                   ListenableBuilder(
                     listenable: _audio,
                     builder: (context, _) {
@@ -599,6 +650,7 @@ class _SurahReaderState extends State<_SurahReader> {
             );
           },
         ),
+        const MushafDownloadBar(),
         Expanded(
           child: Stack(
             children: [
@@ -636,7 +688,7 @@ class _SurahReaderState extends State<_SurahReader> {
                           );
                         }
                         final contentIndex = i - _offset;
-                        return _MushafPageView(
+                        final textPage = _MushafPageView(
                           page: _pages[contentIndex],
                           detail: detail,
                           showHeader: contentIndex == 0,
@@ -648,6 +700,20 @@ class _SurahReaderState extends State<_SurahReader> {
                           // Extra room only while the panel is open.
                           bottomPadding: panelOpen ? 320 : 0,
                           fitCache: _fitCache,
+                        );
+                        if (!_mushafView) return textPage;
+                        final number = _pages[contentIndex].number;
+                        return MushafPrintedPage(
+                          key: ValueKey('mushaf-$number'),
+                          page: number,
+                          surah: surah.number,
+                          selected: _selected,
+                          playing: _playingVerse,
+                          onSelect: _selectVerse,
+                          onOtherSurah: (s) => widget.onGoToSurah(s, false, page: number),
+                          names: widget.names,
+                          bottomPadding: panelOpen ? 320 : 0,
+                          fallback: textPage,
                         );
                       },
                     ),

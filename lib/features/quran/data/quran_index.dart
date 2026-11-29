@@ -41,6 +41,16 @@ class QuranIndex {
     return compute(_parse, body);
   }
 
+  /// surah -> (first page, last page) in the mushaf.
+  static Future<Map<int, ({int first, int last})>> surahPages() async {
+    final result = <int, ({int first, int last})>{};
+    for (final v in await verses()) {
+      final r = result[v.surah];
+      result[v.surah] = r == null ? (first: v.page, last: v.page) : (first: r.first, last: v.page);
+    }
+    return result;
+  }
+
   /// The first surah that has a verse on mushaf [page] (1..604), or null.
   static Future<int?> surahOnPage(int page) async {
     for (final v in await verses()) {

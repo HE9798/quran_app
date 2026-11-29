@@ -19,6 +19,7 @@ import 'features/welcome/welcome_screen.dart';
 import 'features/bookmarks/data/bookmark_store.dart';
 import 'features/hadith/data/hadith_bookmark_store.dart';
 import 'features/quran/data/reading_sources.dart';
+import 'features/quran/mushaf/mushaf_fonts.dart';
 import 'features/prayer_times/data/prayer_notifications.dart';
 
 Future<void> main() async {
@@ -28,6 +29,7 @@ Future<void> main() async {
   TasbeehWidget.restoreOverlay(); // brings the floating button back
   CompanionWidget.restore(); //      brings the companion back
   await AppSettings.instance.load(); // theme, language, font size, ...
+  await MushafFonts.instance.load(); // mushaf view on/off, downloaded pages
   await CompanionStore.instance
       .load(); // coins and streak (does nothing if Companion mode is off)
   await BookmarkStore.instance.load(); // saved pages + last read position
