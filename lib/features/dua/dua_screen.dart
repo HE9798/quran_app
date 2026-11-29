@@ -22,6 +22,10 @@ class _DuaScreenState extends State<DuaScreen> with SingleTickerProviderStateMix
   late final TabController _tabs = TabController(length: 2, vsync: this);
   late final Future<DuaBook> _book = DuaBook.load();
 
+  /// Which text the cards show: the Arabic dua or its English meaning.
+  /// Starts on the app's language; the same for both tabs.
+  bool? _english;
+
   @override
   void dispose() {
     _tabs.dispose();
@@ -32,6 +36,8 @@ class _DuaScreenState extends State<DuaScreen> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     final p = context.palette;
     final scheme = Theme.of(context).colorScheme;
+    final english = _english ?? !context.isArabic;
+    void setEnglish(bool v) => setState(() => _english = v);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -93,7 +99,13 @@ class _DuaScreenState extends State<DuaScreen> with SingleTickerProviderStateMix
         ),
         const SizedBox(height: 4),
         Expanded(
-          child: FutureBuilder<DuaBook>(
+          // Everything below (search, topics, cards, sources) is in the
+          // language picked on the chips, so a reader who knows only one
+          // language can read all of it. Arabic also reads right to left.
+          child: Localizations.override(
+            context: context,
+            locale: Locale(english ? 'en' : 'ar'),
+            child: FutureBuilder<DuaBook>(
             future: _book,
             builder: (context, snap) {
               final book = snap.data;
@@ -113,7 +125,9 @@ class _DuaScreenState extends State<DuaScreen> with SingleTickerProviderStateMix
                     topicOf: (d) => d.topic,
                     searchKeyOf: (d) => d.searchKey,
                     source: context.isArabic ? book.sourceAr : book.sourceEn,
-                    card: (d) => _QuranCard(dua: d),
+                    english: english,
+                    onEnglish: setEnglish,
+                    card: (d) => _QuranCard(dua: d, english: english),
                   ),
                   _DuaList<HadithDua>(
                     note: context.tr('From Sahih al-Bukhari and Sahih Muslim', 'من صحيحي البخاري ومسلم'),
@@ -121,11 +135,14 @@ class _DuaScreenState extends State<DuaScreen> with SingleTickerProviderStateMix
                     topicOf: (d) => d.topic,
                     searchKeyOf: (d) => d.searchKey,
                     source: context.isArabic ? book.sourceAr : book.sourceEn,
-                    card: (d) => _HadithCard(dua: d),
+                    english: english,
+                    onEnglish: setEnglish,
+                    card: (d) => _HadithCard(dua: d, english: english),
                   ),
                 ],
               );
             },
+          ),
           ),
         ),
       ],
@@ -170,8 +187,8 @@ String topicLabel(BuildContext context, String topic) => switch (topic) {
       _ => topic,
     };
 
-/// One tab: a search box, topic chips, a note with the count, the cards,
-/// and the source at the bottom.
+/// One tab: a search box, the language chips (Arabic / English), topic
+/// chips, a note with the count, the cards, and the source at the bottom.
 class _DuaList<T> extends StatefulWidget {
   const _DuaList({
     super.key,
@@ -180,6 +197,8 @@ class _DuaList<T> extends StatefulWidget {
     required this.topicOf,
     required this.searchKeyOf,
     required this.source,
+    required this.english,
+    required this.onEnglish,
     required this.card,
   });
 
@@ -188,6 +207,8 @@ class _DuaList<T> extends StatefulWidget {
   final String Function(T) topicOf;
   final String Function(T) searchKeyOf;
   final String source;
+  final bool english;
+  final ValueChanged<bool> onEnglish;
   final Widget Function(T) card;
 
   @override
@@ -260,7 +281,8 @@ class _DuaListState<T> extends State<_DuaList<T>> with AutomaticKeepAliveClientM
           );
         }
         if (i == 1) {
-          return SizedBox(
+          // the language of the cards, then the topics
+          final chips = SizedBox(
             height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
@@ -275,6 +297,28 @@ class _DuaListState<T> extends State<_DuaList<T>> with AutomaticKeepAliveClientM
                 ],
               ],
             ),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('العربية'),
+                    selected: !widget.english,
+                    onSelected: (_) => widget.onEnglish(false),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('English'),
+                    selected: widget.english,
+                    onSelected: (_) => widget.onEnglish(true),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              chips,
+            ],
           );
         }
         if (i == 2) {
@@ -310,8 +354,9 @@ class _DuaListState<T> extends State<_DuaList<T>> with AutomaticKeepAliveClientM
 }
 
 class _QuranCard extends StatelessWidget {
-  const _QuranCard({required this.dua});
+  const _QuranCard({required this.dua, required this.english});
   final QuranDua dua;
+  final bool english;
 
   @override
   Widget build(BuildContext context) {
@@ -319,49 +364,51 @@ class _QuranCard extends StatelessWidget {
       '${dua.surahEn} ${dua.surah}:${dua.verses}',
       'سورة ${dua.surahAr}: ${context.n(dua.verses)}',
     );
-    return _DuaCard(arabic: dua.arabic, english: dua.english, reference: ref);
+    return _DuaCard(text: english ? dua.english : dua.arabic, english: english, reference: ref);
   }
 }
 
 class _HadithCard extends StatelessWidget {
-  const _HadithCard({required this.dua});
+  const _HadithCard({required this.dua, required this.english});
   final HadithDua dua;
+  final bool english;
 
   @override
   Widget build(BuildContext context) {
     final ref = dua.isBukhari
         ? context.tr('Sahih al-Bukhari ${dua.number}', 'رواه البخاري (${context.n(dua.number)})')
         : context.tr('Sahih Muslim ${dua.number}', 'رواه مسلم (${context.n(dua.number)})');
-    final title = context.isArabic ? dua.titleAr : dua.titleEn;
+    final title = english ? dua.titleEn : dua.titleAr;
     return _DuaCard(
       title: title.isEmpty ? null : title,
-      arabic: dua.arabic,
-      english: dua.english,
+      text: english ? dua.english : dua.arabic,
+      english: english,
       reference: ref,
     );
   }
 }
 
-/// Arabic text (always right to left), the English when the app is in
-/// English, and the source. Long-press copies the dua.
+/// The dua in the chosen language (Arabic right to left, English left to
+/// right) and its source. Long-press copies it.
 class _DuaCard extends StatelessWidget {
-  const _DuaCard({required this.arabic, required this.english, required this.reference, this.title});
+  const _DuaCard({required this.text, required this.english, required this.reference, this.title});
 
-  final String arabic, english, reference;
+  final String text, reference;
+  final bool english;
   final String? title;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final scheme = Theme.of(context).colorScheme;
-    final ar = context.isArabic;
+    final dir = english ? TextDirection.ltr : TextDirection.rtl;
     return Material(
       color: p.surfaceAlt,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onLongPress: () {
-          Clipboard.setData(ClipboardData(text: '$arabic\n\n$reference'));
+          Clipboard.setData(ClipboardData(text: '$text\n\n$reference'));
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(SnackBar(content: Text(context.tr('Dua copied', 'تم نسخ الدعاء'))));
@@ -374,20 +421,18 @@ class _DuaCard extends StatelessWidget {
               if (title != null) ...[
                 Text(
                   title!,
+                  textDirection: dir,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: scheme.primary),
                 ),
                 const SizedBox(height: 6),
               ],
               Text(
-                arabic,
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.right,
-                style: AppTheme.arabic(size: 20, height: 1.9),
+                text,
+                textDirection: dir,
+                style: english
+                    ? const TextStyle(fontSize: 16, height: 1.6)
+                    : AppTheme.arabic(size: 20, height: 1.9),
               ),
-              if (!ar) ...[
-                const SizedBox(height: 8),
-                Text(english, style: TextStyle(fontSize: 14, height: 1.5, color: p.muted)),
-              ],
               const SizedBox(height: 8),
               Text(reference, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted)),
             ],
