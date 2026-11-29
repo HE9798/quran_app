@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Shown every time the app opens: at start, and when it comes back after
-/// being in the background (main.dart). Uses the current theme (the phone's
-/// light/dark mode by default) and the app's colours.
+/// being in the background. It is a cover drawn over the app ([WelcomeCover]),
+/// not a page, so showing it never changes where the user is. Uses the
+/// current theme (the phone's light/dark mode by default) and the app's
+/// colours.
 ///
 /// It moves on by itself after [_duration]. A thin bar fills meanwhile, so it
 /// never looks stuck; a tap anywhere skips it.
@@ -15,10 +16,10 @@ import '../../core/theme/app_theme.dart';
 /// On a new install it first asks for the app's language (Arabic or English);
 /// the timer starts once it is chosen. It can be changed later in Settings.
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({super.key, this.back = false});
+  const WelcomeScreen({super.key, required this.onDone});
 
-  /// Shown on top of the page the user left: go back to it, not Home.
-  final bool back;
+  /// Called once, when the timer ends or the user taps.
+  final VoidCallback onDone;
 
   @override
   State<WelcomeScreen> createState() => _WelcomeScreenState();
@@ -53,11 +54,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   void _next() {
     if (_left || !mounted) return;
     _left = true;
-    if (widget.back && context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/');
-    }
+    widget.onDone();
   }
 
   @override
@@ -223,6 +220,42 @@ class _LanguageChoice extends StatelessWidget {
           'يمكنك تغييرها لاحقاً من الإعدادات\nYou can change it later in Settings',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, height: 1.6, color: p.muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// The welcome message over the whole app. [visible] starts true (the app
+/// just opened); main.dart sets it again when the app comes back from the
+/// background.
+class WelcomeCover extends StatelessWidget {
+  const WelcomeCover({super.key, required this.child});
+
+  final Widget child;
+
+  static final visible = ValueNotifier<bool>(true);
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        ValueListenableBuilder<bool>(
+          valueListenable: visible,
+          builder: (context, show, _) => AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            // appears at once, fades out
+            transitionBuilder: (child, animation) => show
+                ? child
+                : FadeTransition(opacity: animation, child: child),
+            child: show
+                ? WelcomeScreen(
+                    key: UniqueKey(),
+                    onDone: () => visible.value = false,
+                  )
+                : const SizedBox.shrink(),
+          ),
         ),
       ],
     );

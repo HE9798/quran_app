@@ -22,7 +22,6 @@ import '../../features/qibla/qibla_screen.dart';
 import '../../features/audio/player_screen.dart';
 import '../../features/quran/quran_list_screen.dart';
 import '../../features/quran/surah_screen.dart';
-import '../../features/welcome/welcome_screen.dart';
 import '../widgets/main_shell.dart';
 
 /// One branch per bottom-bar tab. Sub-routes (bookmarks, player, qibla)
@@ -45,23 +44,8 @@ Widget _surah(GoRouterState state, {required bool fromKhatma}) {
 }
 
 final appRouter = GoRouter(
-  initialLocation: '/welcome', // shown every time the app opens
+  initialLocation: '/',
   routes: [
-    // ?back=1: shown again on top of the page the user left (see main.dart),
-    // and it returns there instead of going Home.
-    GoRoute(
-      path: '/welcome',
-      // appears at once (no fade-in showing the old page behind it), and
-      // fades out when it leaves
-      pageBuilder: (context, state) => CustomTransitionPage(
-        key: state.pageKey,
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: const Duration(milliseconds: 250),
-        transitionsBuilder: (context, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-        child: WelcomeScreen(back: state.uri.queryParameters['back'] == '1'),
-      ),
-    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) =>
           MainShell(navigationShell: navigationShell),

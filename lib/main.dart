@@ -15,6 +15,7 @@ import 'features/khatma/data/khatma_store.dart';
 import 'features/companion/companion_widget.dart';
 import 'features/companion/data/companion_store.dart';
 import 'features/tasbeeh/tasbeeh_widget.dart';
+import 'features/welcome/welcome_screen.dart';
 import 'features/bookmarks/data/bookmark_store.dart';
 import 'features/hadith/data/hadith_bookmark_store.dart';
 import 'features/quran/data/reading_sources.dart';
@@ -77,8 +78,7 @@ void _welcomeOnReturn() {
           closed = false;
           if (since == null) return;
           if (!wasClosed && DateTime.now().difference(since) < away) return;
-          final path = appRouter.routerDelegate.currentConfiguration.uri.path;
-          if (path != '/welcome') appRouter.push('/welcome?back=1');
+          WelcomeCover.visible.value = true;
         case AppLifecycleState.inactive:
           break;
       }
@@ -117,7 +117,8 @@ class QuranApp extends StatelessWidget {
                   media.textScaler.scale(1) * settings.fontScale,
                 ),
               ),
-              child: child!,
+              // the welcome message is drawn over the app, not pushed as a page
+              child: WelcomeCover(child: child!),
             );
           },
           routerConfig: appRouter,
