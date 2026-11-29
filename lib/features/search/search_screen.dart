@@ -385,9 +385,16 @@ class _SearchScreenState extends State<SearchScreen> {
       Icons.tune_rounded,
       'Settings',
       'الإعدادات',
-      'settings language theme dark font notifications adhan sound tasbeeh اعدادات لغة خط اشعارات تنبيهات تسبيح',
+      'settings language theme dark font notifications adhan sound اعدادات لغة خط اشعارات تنبيهات',
     ),
     _page('/tools', Icons.grid_view_rounded, 'Tools', 'الأدوات', 'tools ادوات'),
+    _page(
+      '/tools/tasbeeh',
+      Icons.touch_app_rounded,
+      'Tasbeeh button',
+      'زر التسبيح',
+      'tasbeeh counter floating button tasbih تسبيح سبحة عداد زر',
+    ),
     _page(
       '/tools/calendar',
       Icons.calendar_month_rounded,

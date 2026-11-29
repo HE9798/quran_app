@@ -60,6 +60,14 @@ class ToolsScreen extends StatelessWidget {
               'المناسك خطوة بخطوة مع أذكارها'),
           onTap: () => context.go('/tools/manasik'),
         ),
+        const SizedBox(height: 12),
+        _ToolTile(
+          icon: Icons.touch_app_outlined,
+          title: context.tr('Tasbeeh button', 'زر التسبيح'),
+          subtitle: context.tr('A floating counter on top of your other apps',
+              'عدّاد عائم فوق تطبيقاتك الأخرى'),
+          onTap: () => context.go('/tools/tasbeeh'),
+        ),
         const SizedBox(height: 20),
         Center(
           child: Text(

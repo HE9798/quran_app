@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/settings/tr.dart';
 import 'tasbeeh_widget.dart';
 
-/// Settings switch for the floating Tasbeeh button.
+/// Switch for the floating Tasbeeh button (Tools > Tasbeeh button).
 class OverlayTile extends StatefulWidget {
   const OverlayTile({super.key});
 
