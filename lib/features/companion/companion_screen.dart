@@ -1,17 +1,15 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/settings/tr.dart';
 import '../../core/theme/app_palette.dart';
-import '../prayer_times/data/prayer_models.dart';
-import '../prayer_times/prayer_controller.dart';
 import 'companion_sprite.dart';
 import 'data/companion_store.dart';
 
-/// The companion's own page: coins, today's prayer check-ins, the streak,
-/// and (soon) the wardrobe. Nothing about the companion lives anywhere else.
+/// The companion's own page. For now the companion only gives reminders (and
+/// its bubbles): prayer check-in, the streak, coins and the wardrobe come in
+/// a future update, so they are only listed here as "Coming soon", with
+/// nothing to tap. (The full sections are in git history, before this change.)
 class CompanionScreen extends StatefulWidget {
   const CompanionScreen({super.key});
 
@@ -21,29 +19,18 @@ class CompanionScreen extends StatefulWidget {
 
 class _CompanionScreenState extends State<CompanionScreen> {
   final _store = CompanionStore.instance;
-  Timer? _tick;
 
   @override
   void initState() {
     super.initState();
-    _store.refreshState(); // also collects Tasbeeh coins
-    PrayerController.instance.start(); // we need today's prayer times
-    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tick?.cancel();
-    super.dispose();
+    _store.refreshState();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return ListenableBuilder(
-      listenable: Listenable.merge([_store, PrayerController.instance]),
+      listenable: _store,
       builder: (context, _) {
         return Column(
           children: [
@@ -69,14 +56,15 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   _hero(context, p),
-                  const SizedBox(height: 14),
-                  _prayers(context, p),
-                  const SizedBox(height: 14),
-                  _streak(context, p),
-                  const SizedBox(height: 14),
-                  _earn(context, p),
-                  const SizedBox(height: 14),
-                  _wardrobe(context, p),
+                  for (final (en, ar) in const [
+                    ('Prayer check-in', 'تسجيل الصلوات'),
+                    ('Streak', 'الأيام المتتالية'),
+                    ('How to earn coins', 'كيف تكسب العملات'),
+                    ('Wardrobe', 'الخزانة'),
+                  ]) ...[
+                    const SizedBox(height: 14),
+                    _soon(context, p, context.tr(en, ar)),
+                  ],
                 ],
               ),
             ),
@@ -95,26 +83,33 @@ class _CompanionScreenState extends State<CompanionScreen> {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: p.border),
       ),
-      // list tiles draw their tap ripple on this, above the card's colour
-      child: Material(type: MaterialType.transparency, child: child),
+      child: child,
     );
   }
 
-  /// "Work in progress", in a colour that stands out: for now the companion
-  /// only gives reminders; coins and the rest come in a later update.
-  Widget _wip(BuildContext context) => Text(
-        context.tr('Work in progress', 'قيد التطوير'),
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).colorScheme.error,
-        ),
-      );
-
-  Widget _title(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      );
+  /// A section that comes in a future update: its title, and "Coming soon"
+  /// in red under it.
+  Widget _soon(BuildContext context, AppPalette p, String title) {
+    return _card(
+      context,
+      p,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+            context.tr('Coming soon', 'قريبًا'),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   // ------------------------------------------------------------------ hero
   Widget _hero(BuildContext context, AppPalette p) {
@@ -155,209 +150,6 @@ class _CompanionScreenState extends State<CompanionScreen> {
                   context.tr('${_store.earnedToday} earned today · ${_store.lifetime} in total',
                       'اليوم ${context.n(_store.earnedToday)} · الإجمالي ${context.n(_store.lifetime)}'),
                   style: TextStyle(fontSize: 12, color: p.muted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --------------------------------------------------------------- prayers
-  /// When the check-in for [prayer] closes: the next prayer (Fajr: sunrise).
-  DateTime _windowEnd(PrayerDay day, Prayer prayer) {
-    final times = day.times;
-    switch (prayer) {
-      case Prayer.fajr:
-        return times[Prayer.sunrise] ?? times[Prayer.fajr]!.add(const Duration(hours: 2));
-      case Prayer.dhuhr:
-        return times[Prayer.asr]!;
-      case Prayer.asr:
-        return times[Prayer.maghrib]!;
-      case Prayer.maghrib:
-        return times[Prayer.isha]!;
-      default:
-        final days = PrayerController.instance.schedule?.days ?? const [];
-        final i = days.indexOf(day);
-        final nextFajr = i >= 0 && i + 1 < days.length ? days[i + 1].times[Prayer.fajr] : null;
-        return nextFajr ?? times[Prayer.isha]!.add(const Duration(hours: 6));
-    }
-  }
-
-  Widget _prayers(BuildContext context, AppPalette p) {
-    final ctrl = PrayerController.instance;
-    final day = ctrl.today;
-    final scheme = Theme.of(context).colorScheme;
-
-    Widget body;
-    if (day == null) {
-      body = Text(
-        ctrl.loading
-            ? context.tr('Loading prayer times…', 'جارٍ تحميل مواقيت الصلاة…')
-            : context.tr('Open the Prayer page once to load today\'s times.',
-                'افتح صفحة الصلاة مرة لتحميل مواقيت اليوم.'),
-        style: TextStyle(color: p.muted),
-      );
-    } else {
-      final now = DateTime.now();
-      body = Column(
-        children: [
-          for (final prayer in Prayer.values.where((e) => e.isPrayer))
-            Builder(builder: (context) {
-              final time = day.times[prayer]!;
-              final end = _windowEnd(day, prayer);
-              final done = _store.isCheckedIn(day.date, prayer);
-              final open = !done && now.isAfter(time) && now.isBefore(end);
-              final missed = !done && !now.isBefore(end);
-              final onTime = now.difference(time).inMinutes <= CompanionRewards.onTimeMinutes;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(prayer.label(context.isArabic),
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          Text(context.clock(time), style: TextStyle(fontSize: 12, color: p.muted)),
-                        ],
-                      ),
-                    ),
-                    if (done)
-                      Row(children: [
-                        Icon(Icons.check_circle_rounded, color: scheme.primary),
-                        const SizedBox(width: 6),
-                        Text(context.tr('Done', 'تم'), style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700)),
-                      ])
-                    else if (open)
-                      FilledButton(
-                        onPressed: () => _store.checkIn(prayer, day.date, time),
-                        child: Text(context.tr(
-                          'I prayed  +${onTime ? CompanionRewards.prayerOnTime : CompanionRewards.prayerLate}',
-                          'صليت  +${context.n(onTime ? CompanionRewards.prayerOnTime : CompanionRewards.prayerLate)}',
-                        )),
-                      )
-                    else
-                      Text(
-                        missed ? '—' : context.tr('Not yet', 'لم يحن بعد'),
-                        style: TextStyle(color: p.muted),
-                      ),
-                  ],
-                ),
-              );
-            }),
-        ],
-      );
-    }
-
-    return _card(
-      context,
-      p,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _title(context, context.tr('Today\'s prayers', 'صلوات اليوم')),
-          body,
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------- streak
-  Widget _streak(BuildContext context, AppPalette p) {
-    final s = _store.streak;
-    final target = s < 7 ? 7 : (s < 30 ? 30 : null);
-    final reward = target == 7 ? CompanionRewards.streak7 : CompanionRewards.streak30;
-    // shown, but switched off for now (work in progress)
-    return _card(
-      context,
-      p,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Opacity(
-                  opacity: 0.4,
-                  child: _title(context, context.tr('Streak', 'الأيام المتتالية')),
-                ),
-              ),
-              _wip(context),
-            ],
-          ),
-          Opacity(
-            opacity: 0.4,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.tr('$s days in a row', '${context.n(s)} أيام متتالية'),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  context.tr('Best: ${_store.bestStreak} days', 'الأفضل: ${context.n(_store.bestStreak)} يوم'),
-                  style: TextStyle(fontSize: 12, color: p.muted),
-                ),
-                if (target != null) ...[
-                  const SizedBox(height: 12),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(value: s / target, minHeight: 8),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    context.tr('$target days = +$reward coins', '${context.n(target)} يوم = +${context.n(reward)} عملة'),
-                    style: TextStyle(fontSize: 12, color: p.muted),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ------------------------------------------------------------ how to earn
-  // The rewards (CompanionRewards) come back here when coins are ready.
-  Widget _earn(BuildContext context, AppPalette p) {
-    return _card(
-      context,
-      p,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _title(context, context.tr('How to earn coins', 'كيف تكسب العملات')),
-          _wip(context),
-        ],
-      ),
-    );
-  }
-
-  // --------------------------------------------------------------- wardrobe
-  Widget _wardrobe(BuildContext context, AppPalette p) {
-    return _card(
-      context,
-      p,
-      child: Row(
-        children: [
-          Icon(Icons.checkroom_rounded, color: p.muted, size: 32),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.tr('Wardrobe', 'الخزانة'),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                Text(
-                  context.tr('Hats, glasses and more to buy with your coins. Coming soon.',
-                      'قبعات ونظارات وغيرها لتشتريها بعملاتك. قريبًا.'),
-                  style: TextStyle(fontSize: 13, color: p.muted),
                 ),
               ],
             ),

@@ -13,6 +13,10 @@ import '../companion_widget.dart';
 class CompanionRewards {
   CompanionRewards._();
 
+  /// Coins and the streak are a future update: while false, nothing is
+  /// counted (the bubbles still speak and prayers can still be checked in).
+  static const enabled = false;
+
   static const prayerOnTime = 5; //   checked in within [onTimeMinutes] of the adhan
   static const prayerLate = 2; //     checked in later, before the next prayer
   static const onTimeMinutes = 45;
@@ -205,6 +209,10 @@ class CompanionStore extends ChangeNotifier {
 
   /// Gives [amount] coins, updates the streak and says [line] in a bubble.
   Future<void> _grant(int amount, String line, {int bubbleMs = 1000, bool speak = true}) async {
+    if (!CompanionRewards.enabled) {
+      if (speak && line.isNotEmpty) await CompanionWidget.say(line, ms: bubbleMs);
+      return;
+    }
     var bonus = 0;
     var bonusDays = 0;
 
@@ -314,8 +322,9 @@ class CompanionStore extends ChangeNotifier {
   /// already shown by the phone side).
   Future<void> claimTasbeeh() async {
     if (!active) return;
+    // (collected anyway, so they don't pile up on the phone side)
     final pending = await CompanionWidget.claimTasbeehCoins();
-    if (pending <= 0) return;
+    if (pending <= 0 || !CompanionRewards.enabled) return;
     final room = (CompanionRewards.tasbeehPerDay - _count('tasbeeh')).clamp(0, pending);
     if (room <= 0) return;
     _add('tasbeeh', room);
