@@ -31,6 +31,42 @@ class AppTour extends ChangeNotifier {
   bool get running => index != null;
   TourStep? get step => index == null ? null : tourSteps[index!];
 
+  /// A one-time tip shown with the same spotlight (one bubble, "Got it"),
+  /// e.g. the first time the tajweed mushaf is opened.
+  TourStep? tip;
+
+  /// What the overlay shows: a tour step, or a tip.
+  TourStep? get current => step ?? tip;
+
+  void showTip(TourStep t) {
+    if (running) return;
+    tip = t;
+    notifyListeners();
+  }
+
+  void closeTip() {
+    tip = null;
+    notifyListeners();
+  }
+
+  static const _kTajweedTip = 'tip_tajweed_key_v1';
+
+  /// The first time a tajweed mushaf page is shown: how to read its colour key.
+  Future<void> tajweedTipOnce() async {
+    if (running || tip != null) return;
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_kTajweedTip) ?? false) return;
+    await prefs.setBool(_kTajweedTip, true);
+    showTip(const TourStep(
+      '',
+      'mushaf.key',
+      'The colour key',
+      'دليل الألوان',
+      'These pages are scans, so the colour key under the page can be hard to read. Tap it to see what each colour means. You can also pinch or double-tap the page to zoom.',
+      'هذه الصفحات مصوّرة، لذا قد يصعب قراءة دليل الألوان أسفل الصفحة. اضغط عليه لترى معنى كل لون. ويمكنك أيضًا تكبير الصفحة بإصبعين أو بنقرتين.',
+    ));
+  }
+
   /// After the first install (and the welcome message): once.
   Future<void> startIfFirstTime() async {
     final prefs = await SharedPreferences.getInstance();
@@ -254,7 +290,7 @@ class AppTourOverlay extends StatefulWidget {
 class _AppTourOverlayState extends State<AppTourOverlay> {
   final _tour = AppTour.instance;
   Rect? _rect;
-  int? _shownIndex;
+  Object? _shownKey; // the step index, or the tip
   bool _ready = false; // the step's page is shown (and scrolled to the target)
   Timer? _measure;
 
@@ -272,32 +308,34 @@ class _AppTourOverlayState extends State<AppTourOverlay> {
   }
 
   void _onTour() {
-    if (!_tour.running) {
+    final current = _tour.current;
+    if (current == null) {
       _measure?.cancel();
       setState(() {
-        _shownIndex = null;
+        _shownKey = null;
         _ready = false;
         _rect = null;
       });
       return;
     }
-    if (_tour.index != _shownIndex) _prepare(_tour.index!);
+    final key = _tour.running ? _tour.index : current;
+    if (key != _shownKey) _prepare(key!, current);
     setState(() {});
   }
 
   /// Waits for the step's page and target, scrolls the target into view, then
   /// keeps measuring it (pages finish loading and move things around).
-  Future<void> _prepare(int i) async {
-    _shownIndex = i;
+  Future<void> _prepare(Object i, TourStep s) async {
+    _shownKey = i;
     _measure?.cancel();
     setState(() => _ready = false);
-    final id = tourSteps[i].target;
+    final id = s.target;
     // let the page change happen
     await Future<void>.delayed(const Duration(milliseconds: 380));
     if (id != null) {
       for (var t = 0; t < 15 && TourTarget.rectOf(id) == null; t++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        if (_shownIndex != i) return;
+        if (_shownKey != i) return;
       }
       final ctx = TourTarget.contextOf(id);
       if (ctx != null && ctx.mounted) {
@@ -307,7 +345,7 @@ class _AppTourOverlayState extends State<AppTourOverlay> {
         } catch (_) {}
       }
     }
-    if (!mounted || _shownIndex != i) return;
+    if (!mounted || _shownKey != i) return;
     setState(() {
       _ready = true;
       _rect = id == null ? null : TourTarget.rectOf(id);
@@ -322,7 +360,7 @@ class _AppTourOverlayState extends State<AppTourOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    final step = _tour.step;
+    final step = _tour.current;
     return Stack(
       children: [
         widget.child,
@@ -342,10 +380,18 @@ class _AppTourOverlayState extends State<AppTourOverlay> {
     final size = MediaQuery.sizeOf(context);
     final scheme = Theme.of(context).colorScheme;
     final hole = _rect?.inflate(6);
-    final i = _tour.index!;
+    final i = _tour.index;
     final last = i == tourSteps.length - 1;
 
-    final bubble = _Bubble(
+    final bubble = i == null
+        // a tip: one bubble
+        ? _Bubble(
+            title: context.tr(step.titleEn, step.titleAr),
+            text: context.tr(step.textEn, step.textAr),
+            onNext: _tour.closeTip,
+            nextLabel: context.tr('Got it', 'فهمت'),
+          )
+        : _Bubble(
       title: context.tr(step.titleEn, step.titleAr),
       text: context.tr(step.textEn, step.textAr),
       progress: '${context.n(i + 1)}/${context.n(tourSteps.length)}',
@@ -357,7 +403,7 @@ class _AppTourOverlayState extends State<AppTourOverlay> {
           : i == 0
               ? context.tr('Start', 'ابدأ')
               : context.tr('Next', 'التالي'),
-    );
+        );
 
     // the bubble goes where there is room: under the target, else above it;
     // a big target (the whole page) gets it at the bottom, over the target

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/settings/tr.dart';
 import '../../../core/theme/app_palette.dart';
 import '../data/surah.dart';
+import '../../tour/app_tour.dart';
 import 'mushaf_pages.dart';
 
 /// One page of a printed Madani mushaf, as the page image (frame, top bar,
@@ -186,7 +187,15 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
       ..scaleByDouble(s, s, 1, 1);
   }
 
+  bool _tipAsked = false;
+
   Widget _page(BuildContext context, List<MushafVerseBox> boxes, double scale, Offset origin) {
+    if (!_tipAsked && _edition == MushafEdition.tajweed && widget.page > 2) {
+      _tipAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) AppTour.instance.tajweedTipOnce();
+      });
+    }
     final dark = Theme.of(context).brightness == Brightness.dark;
     Widget image = Image.file(
       _pages.file(_edition, widget.page),
@@ -229,6 +238,17 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
         fit: StackFit.expand,
         children: [
           image,
+          // the colour key strip, for the one-time tip about it
+          if (_edition.keyTop != null && widget.page > 2)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              top: _edition.keyTop! * scale,
+              child: const IgnorePointer(
+                child: TourTarget(id: 'mushaf.key', child: SizedBox.expand()),
+              ),
+            ),
           CustomPaint(
             painter: _HighlightPainter(
               rects: lit,
