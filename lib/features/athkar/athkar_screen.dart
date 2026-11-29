@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import 'data/athkar_models.dart';
 import 'data/athkar_progress_store.dart';
 import 'data/athkar_repository.dart';
+import '../tour/app_tour.dart';
 
 /// Morning and evening athkar. Tap the circle to count, the next dhikr
 /// opens by itself when you reach the number of repeats.
@@ -207,7 +208,7 @@ class _AthkarBodyState extends State<_AthkarBody>
             );
           },
         ),
-        Container(
+        TourTarget(id: 'athkar.tabs', child: Container(
           height: 52,
           margin: const EdgeInsets.symmetric(horizontal: 20),
           padding: const EdgeInsets.all(4),
@@ -256,7 +257,7 @@ class _AthkarBodyState extends State<_AthkarBody>
               ),
             ],
           ),
-        ),
+        )),
         const SizedBox(height: 4),
         Expanded(
           child: TabBarView(

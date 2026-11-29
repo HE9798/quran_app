@@ -11,6 +11,7 @@ import '../../core/theme/lang_text.dart';
 import 'data/hadith_bookmark_store.dart';
 import 'data/hadith_models.dart';
 import 'data/hadith_repository.dart';
+import '../tour/app_tour.dart';
 
 /// Ahadeeth: three tabs.
 ///  1. الأربعين النووية
@@ -70,7 +71,7 @@ class _HadithScreenState extends State<HadithScreen>
             ],
           ),
         ),
-        Container(
+        TourTarget(id: 'hadith.tabs', child: Container(
           height: 52,
           margin: const EdgeInsets.symmetric(horizontal: 20),
           padding: const EdgeInsets.all(4),
@@ -96,7 +97,7 @@ class _HadithScreenState extends State<HadithScreen>
               _TabLabel(context.tr('Hadith Qudsi', 'الأحاديث القدسية الصحيحة')),
             ],
           ),
-        ),
+        )),
         const SizedBox(height: 4),
         Expanded(
           child: TabBarView(

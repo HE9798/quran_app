@@ -13,6 +13,7 @@ import 'azkar_countdown.dart';
 import 'data/prayer_models.dart';
 import 'data/prayer_notifications.dart';
 import 'prayer_controller.dart';
+import '../tour/app_tour.dart';
 
 /// Prayer times for today at the phone's location, with a reminder switch
 /// for every prayer and a shortcut to the Qibla compass.
@@ -409,7 +410,7 @@ class _Content extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        if (next != null) _NextCard(controller: c, next: next),
+        if (next != null) TourTarget(id: 'prayer.next', child: _NextCard(controller: c, next: next)),
         const SizedBox(height: 14),
         if (today != null)
           for (final prayer in Prayer.values)

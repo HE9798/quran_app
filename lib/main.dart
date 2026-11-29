@@ -21,6 +21,7 @@ import 'features/hadith/data/hadith_bookmark_store.dart';
 import 'features/quran/data/reading_sources.dart';
 import 'features/quran/mushaf/mushaf_pages.dart';
 import 'features/prayer_times/data/prayer_notifications.dart';
+import 'features/tour/app_tour.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +51,11 @@ Future<void> main() async {
     // reminders are optional: the app must still start without them
   }
   _welcomeOnReturn();
+  // the first time the welcome message closes (after the language choice on
+  // a fresh install), the app tour starts
+  WelcomeCover.visible.addListener(() {
+    if (!WelcomeCover.visible.value) AppTour.instance.startIfFirstTime();
+  });
   runApp(const QuranApp());
 }
 
@@ -120,7 +126,8 @@ class QuranApp extends StatelessWidget {
                 ),
               ),
               // the welcome message is drawn over the app, not pushed as a page
-              child: WelcomeCover(child: child!),
+              // (the app tour under it, so the welcome message covers it)
+              child: WelcomeCover(child: AppTourOverlay(child: child!)),
             );
           },
           routerConfig: appRouter,

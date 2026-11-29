@@ -10,6 +10,7 @@ import '../audio/quran_audio_controller.dart';
 import '../audio/reciter_sheet.dart';
 import 'data/quran_repository.dart';
 import 'data/surah.dart';
+import '../tour/app_tour.dart';
 
 enum _Filter { all, meccan, medinan }
 
@@ -101,13 +102,13 @@ class _QuranListScreenState extends State<QuranListScreen>
         // reciter (above the search bar)
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
-          child: ReciterCard(),
+          child: TourTarget(id: 'quran.reciter', child: ReciterCard()),
         ),
 
         // search
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: TextField(
+          child: TourTarget(id: 'quran.search', child: TextField(
             controller: _searchController,
             onChanged: (value) => setState(() => _query = value),
             textInputAction: TextInputAction.search,
@@ -132,7 +133,7 @@ class _QuranListScreenState extends State<QuranListScreen>
               enabledBorder: border(p.border),
               focusedBorder: border(primary, 1.5),
             ),
-          ),
+          )),
         ),
 
         // filter chips

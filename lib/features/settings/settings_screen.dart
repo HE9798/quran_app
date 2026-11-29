@@ -6,6 +6,7 @@ import '../../core/settings/tr.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../companion/companion_tile.dart';
+import '../tour/app_tour.dart';
 import '../prayer_times/data/prayer_notifications.dart';
 
 /// Settings: appearance, notifications (incl. azkar alarms),
@@ -243,6 +244,15 @@ class SettingsScreen extends StatelessWidget {
                           'مصادر القرآن والتفسير والحديث وغيرها')),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => context.go('/settings/credits'),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.tour_outlined),
+                      title: Text(context.tr('App tour', 'جولة في التطبيق')),
+                      subtitle: Text(context.tr('A quick look at where everything is',
+                          'نظرة سريعة على مكان كل شيء')),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: AppTour.instance.start,
                     ),
                   ]),
                 ],

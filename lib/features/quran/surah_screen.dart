@@ -25,6 +25,7 @@ import 'data/surah.dart';
 import 'data/surah_detail.dart';
 import 'data/verse_text_repository.dart';
 import 'source_picker.dart';
+import '../tour/app_tour.dart';
 
 /// Reader. The surah is shown in mushaf pages (like the printed Quran):
 ///  - swipe left-to-right  = next page (like turning a page of an Arabic book)
@@ -618,9 +619,9 @@ class _SurahReaderState extends State<_SurahReader> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const ReadingViewMenu(),
+                  const TourTarget(id: 'reader.view', child: ReadingViewMenu()),
                   const SizedBox(width: 8),
-                  ListenableBuilder(
+                  TourTarget(id: 'reader.play', child: ListenableBuilder(
                     listenable: _audio,
                     builder: (context, _) {
                       final here = _audio.surah?.number == surah.number;
@@ -642,9 +643,9 @@ class _SurahReaderState extends State<_SurahReader> {
                         onPressed: _onPlayPressed,
                       );
                     },
-                  ),
+                  )),
                   const SizedBox(width: 8),
-                  _BarButton(
+                  TourTarget(id: 'reader.bookmark', child: _BarButton(
                     icon: saved
                         ? Icons.bookmark_rounded
                         : Icons.bookmark_border_rounded,
@@ -653,7 +654,7 @@ class _SurahReaderState extends State<_SurahReader> {
                         : context.tr('Save this page', 'احفظ هذه الصفحة'),
                     color: saved ? scheme.primary : null,
                     onPressed: _toggleBookmark,
-                  ),
+                  )),
                 ],
               ),
             );
@@ -661,7 +662,7 @@ class _SurahReaderState extends State<_SurahReader> {
         ),
         const MushafDownloadBar(),
         Expanded(
-          child: Stack(
+          child: TourTarget(id: 'reader.page', child: Stack(
             children: [
               Positioned.fill(
                 child: NotificationListener<ScrollEndNotification>(
@@ -758,7 +759,7 @@ class _SurahReaderState extends State<_SurahReader> {
                   ),
                 ),
             ],
-          ),
+          )),
         ),
       ],
     );

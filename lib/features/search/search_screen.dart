@@ -396,6 +396,13 @@ class _SearchScreenState extends State<SearchScreen> {
       'credits sources about licence license مصادر شكر حول ترخيص',
     ),
     _page(
+      '/settings',
+      Icons.tour_rounded,
+      'App tour',
+      'جولة في التطبيق',
+      'tour tutorial help guide جولة شرح مساعدة دليل',
+    ),
+    _page(
       '/tools/tasbeeh',
       Icons.touch_app_rounded,
       'Tasbeeh button',

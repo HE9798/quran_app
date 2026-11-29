@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../settings/tr.dart';
 import '../../features/audio/mini_player.dart';
 import '../../features/audio/quran_audio_controller.dart';
+import '../../features/tour/app_tour.dart';
 
 /// App frame: current tab on top, bottom navigation bar below.
 class MainShell extends StatefulWidget {
@@ -67,7 +68,7 @@ class _MainShellState extends State<MainShell> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!hideMini) const MiniPlayer(),
-          _nav(navigationShell),
+          TourTarget(id: 'nav', child: _nav(navigationShell)),
         ],
       ),
       ),

@@ -17,6 +17,7 @@ import '../prayer_times/data/prayer_models.dart';
 import '../prayer_times/azkar_countdown.dart';
 import '../prayer_times/prayer_controller.dart';
 import '../quran/data/quran_repository.dart';
+import '../tour/app_tour.dart';
 
 /// Home screen. Prayer times, last-read and the Hadith of the day are real.
 class HomeScreen extends StatelessWidget {
@@ -29,11 +30,11 @@ class HomeScreen extends StatelessWidget {
       children: const [
         _Header(),
         SizedBox(height: 16),
-        _SearchBar(), // opens the search page
+        TourTarget(id: 'home.search', child: _SearchBar()), // opens the search page
         SizedBox(height: 16),
-        _NextPrayerCard(),
+        TourTarget(id: 'home.prayer', child: _NextPrayerCard()),
         SizedBox(height: 20),
-        _ContinueReadingCard(),
+        TourTarget(id: 'home.continue', child: _ContinueReadingCard()),
         SizedBox(height: 12),
         _CardsRow(), // Khatma · Hifz · Dua, and the Companion under them when it is on
         SizedBox(height: 20),
@@ -136,23 +137,23 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        _SquareIconButton(
+        TourTarget(id: 'home.tools', child: _SquareIconButton(
           icon: Icons.grid_view_rounded,
           label: context.tr('Tools', 'الأدوات'),
           onTap: () => context.go('/tools'),
-        ),
+        )),
         const SizedBox(width: 8),
-        _SquareIconButton(
+        TourTarget(id: 'home.saved', child: _SquareIconButton(
           icon: Icons.bookmark_border_rounded,
           label: context.tr('Saved', 'المحفوظات'),
           onTap: () => context.go('/bookmarks'),
-        ),
+        )),
         const SizedBox(width: 8),
-        _SquareIconButton(
+        TourTarget(id: 'home.settings', child: _SquareIconButton(
           icon: Icons.tune_rounded,
           label: context.tr('Settings', 'الإعدادات'),
           onTap: () => context.go('/settings'),
-        ),
+        )),
       ],
     );
   }
@@ -647,11 +648,11 @@ class _CardsRowState extends State<_CardsRow> with WidgetsBindingObserver {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _KhatmaCard()),
+                  Expanded(child: TourTarget(id: 'home.khatma', child: _KhatmaCard())),
                   SizedBox(width: 10),
-                  Expanded(child: _HifzCard()),
+                  Expanded(child: TourTarget(id: 'home.hifz', child: _HifzCard())),
                   SizedBox(width: 10),
-                  Expanded(child: _DuaCard()),
+                  Expanded(child: TourTarget(id: 'home.dua', child: _DuaCard())),
                 ],
               ),
             ),
