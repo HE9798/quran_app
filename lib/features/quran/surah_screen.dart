@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'data/quran_index.dart';
-import 'mushaf/mushaf_fonts.dart';
+import 'mushaf/mushaf_pages.dart';
 import 'mushaf/mushaf_page_view.dart';
 
 import 'package:flutter/gestures.dart';
@@ -239,8 +239,8 @@ class _SurahReaderState extends State<_SurahReader> {
   final _audio = QuranAudioController.instance;
   int? _lastAudioAyah;
 
-  /// The printed mushaf view instead of the text view (MushafFonts).
-  final _mushaf = MushafFonts.instance;
+  /// The printed mushaf view instead of the text view (MushafPages).
+  final _mushaf = MushafPages.instance;
   late bool _mushafView = _mushaf.view;
 
   void _onMushaf() {

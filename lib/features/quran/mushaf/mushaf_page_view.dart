@@ -1,18 +1,17 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/settings/tr.dart';
 import '../../../core/theme/app_palette.dart';
-import '../../../core/theme/app_theme.dart';
 import '../data/surah.dart';
-import 'mushaf_fonts.dart';
-import 'mushaf_layout.dart';
+import 'mushaf_pages.dart';
 
-/// One printed page of the Madani mushaf: its 15 lines exactly as in the
-/// print, drawn with the page's own font, so it stays sharp and follows the
-/// app's light/dark colours. Tapping a verse selects it (the reader then
-/// opens the tafsir/translation panel), like in the text view.
+/// One page of the printed Madani mushaf, as the page image (frame, top bar,
+/// hizb markers and all). Tapping a verse selects it (the reader then opens
+/// the tafsir/translation panel), like in the text view; the selected and the
+/// recited verse are highlighted. At night the page's colours are inverted.
 ///
-/// Until the page's font is on the phone (page-by-page download without
+/// Until the page's image is on the phone (page-by-page download without
 /// internet), [fallback] is shown instead: the same page in the text view.
 class MushafPrintedPage extends StatefulWidget {
   const MushafPrintedPage({
@@ -47,11 +46,16 @@ class MushafPrintedPage extends StatefulWidget {
 }
 
 class _MushafPrintedPageState extends State<MushafPrintedPage> {
-  final _fonts = MushafFonts.instance;
+  final _pages = MushafPages.instance;
   bool _failed = false;
 
-  /// font size per page and width, measured once
-  static final _sizes = <String, double>{};
+  /// Inverts the page (white paper -> near black, black ink -> near white).
+  static const _night = ColorFilter.matrix([
+    -0.87, 0, 0, 0, 236, //
+    0, -0.87, 0, 0, 236, //
+    0, 0, -0.87, 0, 236, //
+    0, 0, 0, 1, 0, //
+  ]);
 
   @override
   void initState() {
@@ -60,19 +64,19 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
   }
 
   Future<void> _prepare() async {
-    if (_fonts.isReady(widget.page)) {
-      if (widget.page < MushafLayout.pageCount) _fonts.prepare(widget.page + 1);
+    if (_pages.isReady(widget.page)) {
+      if (widget.page < MushafPages.pageCount) _pages.prepare(widget.page + 1);
       return;
     }
-    final ok = await _fonts.prepare(widget.page);
+    final ok = await _pages.prepare(widget.page);
     if (mounted) setState(() => _failed = !ok);
     // get the next page ready too, so turning the page doesn't wait
-    if (ok && widget.page < MushafLayout.pageCount) _fonts.prepare(widget.page + 1);
+    if (ok && widget.page < MushafPages.pageCount) _pages.prepare(widget.page + 1);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_fonts.isReady(widget.page)) {
+    if (!_pages.isReady(widget.page)) {
       return Stack(
         children: [
           Positioned.fill(child: widget.fallback),
@@ -88,182 +92,103 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
         ],
       );
     }
-    return FutureBuilder<List<List<MushafLine>>>(
-      future: MushafLayout.pages(),
+    return FutureBuilder<List<List<MushafVerseBox>>>(
+      future: MushafPages.boxes(),
       builder: (context, snap) {
-        final pages = snap.data;
-        if (pages == null) return widget.fallback;
+        final boxes = snap.data?[widget.page - 1] ?? const <MushafVerseBox>[];
         return LayoutBuilder(
-          builder: (context, c) => SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: widget.bottomPadding),
-            child: SizedBox(
-              height: c.maxHeight,
-              child: _page(context, pages[widget.page - 1], c.maxWidth, c.maxHeight),
-            ),
-          ),
+          builder: (context, c) {
+            // the whole page fits on the screen, as wide as it can be
+            const ratio = MushafPages.imageHeight / MushafPages.imageWidth;
+            var width = c.maxWidth;
+            var height = width * ratio;
+            if (height > c.maxHeight) {
+              height = c.maxHeight;
+              width = height / ratio;
+            }
+            return SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: widget.bottomPadding),
+              child: SizedBox(
+                height: c.maxHeight,
+                child: Center(
+                  child: SizedBox(
+                    width: width,
+                    height: height,
+                    child: _page(context, boxes, width / MushafPages.imageWidth),
+                  ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _page(BuildContext context, List<MushafLine> lines, double maxWidth, double maxHeight) {
-    final p = context.palette;
-    final scheme = Theme.of(context).colorScheme;
-    final family = MushafFonts.family(widget.page);
-    final width = maxWidth - 24;
-    const numberHeight = 30.0;
-    final opening = widget.page <= 2; // al-Fatiha and the start of al-Baqara
-    final rows = opening ? 11 : 15;
-    final lineHeight = (maxHeight - numberHeight - 8) / rows;
-
-    // one size for the whole page: the widest line fills the width
-    final key = '${widget.page}-${width.round()}-${lineHeight.round()}';
-    final fontSize = _sizes.putIfAbsent(key, () {
-      var widest = 0.0;
-      for (final line in lines) {
-        if (line.kind != MushafLineKind.words) continue;
-        widest = widest < _natural(line, family, 100) ? _natural(line, family, 100) : widest;
-      }
-      final byWidth = widest == 0 ? 30.0 : width * 100 / widest;
-      final byHeight = lineHeight * (opening ? 0.55 : 0.62);
-      return byWidth < byHeight ? byWidth : byHeight;
-    });
-
-    Widget words(MushafLine line) {
-      final natural = _natural(line, family, fontSize);
-      // full lines are justified like the print; short ones (opening pages,
-      // the last line of some surahs) are centred
-      final full = !opening && natural > width * 0.8;
-      final children = <Widget>[
-        for (final w in line.words) _word(context, w, family, fontSize),
-      ];
-      return SizedBox(
-        width: width,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(
-            width: full ? width : null,
-            child: Row(
-              mainAxisSize: full ? MainAxisSize.max : MainAxisSize.min,
-              mainAxisAlignment: full ? MainAxisAlignment.spaceBetween : MainAxisAlignment.center,
-              children: full
-                  ? children
-                  : [
-                      for (var i = 0; i < children.length; i++) ...[
-                        if (i > 0) SizedBox(width: fontSize * 0.22),
-                        children[i],
-                      ],
-                    ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    Widget header(int surah) {
-      final name = widget.names[surah]?.arabicName ?? '';
-      return Container(
-        width: width,
-        height: lineHeight * 0.86,
-        decoration: BoxDecoration(
-          color: p.primarySoft,
-          borderRadius: BorderRadius.circular(lineHeight * 0.3),
-          border: Border.all(color: scheme.primary.withValues(alpha: 0.6), width: 1.4),
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          'سورة $name',
-          textDirection: TextDirection.rtl,
-          style: AppTheme.arabic(size: lineHeight * 0.46, height: 1.2, color: p.onPrimarySoft),
-        ),
-      );
-    }
-
-    final bismillah = Text(
-      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-      textDirection: TextDirection.rtl,
-      style: AppTheme.arabic(size: lineHeight * 0.5, height: 1.2),
+  Widget _page(BuildContext context, List<MushafVerseBox> boxes, double scale) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget image = Image.file(
+      _pages.file(widget.page),
+      fit: BoxFit.fill,
+      filterQuality: FilterQuality.medium,
+      gaplessPlayback: true,
     );
+    if (dark) image = ColorFiltered(colorFilter: _night, child: image);
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Column(
+    final lit = <Rect>[
+      for (final b in boxes)
+        if (b.surah == widget.surah && (b.ayah == widget.selected || b.ayah == widget.playing))
+          ...b.rects,
+    ];
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: (d) {
+        final point = d.localPosition / scale;
+        for (final b in boxes) {
+          if (!b.contains(point)) continue;
+          b.surah == widget.surah ? widget.onSelect(b.ayah) : widget.onOtherSurah(b.surah);
+          return;
+        }
+      },
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          const SizedBox(height: 4),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: opening ? MainAxisAlignment.center : MainAxisAlignment.start,
-              children: [
-                for (final line in lines)
-                  SizedBox(
-                    height: lineHeight,
-                    child: Center(
-                      child: switch (line.kind) {
-                        MushafLineKind.words => words(line),
-                        MushafLineKind.header => header(line.surah),
-                        MushafLineKind.bismillah => bismillah,
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SizedBox(
-            height: numberHeight,
-            child: Center(
-              child: Text(
-                toArabicDigits('${widget.page}'),
-                style: AppTheme.arabic(size: 15, height: 1.2, color: p.muted),
-              ),
+          image,
+          CustomPaint(
+            painter: _HighlightPainter(
+              rects: lit,
+              scale: scale,
+              color: dark ? const Color(0x40C9A24A) : const Color(0x382F8BD0),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _word(BuildContext context, MushafWord w, String family, double fontSize) {
-    final p = context.palette;
-    final mine = w.surah == widget.surah;
-    final lit = mine && (w.ayah == widget.selected || w.ayah == widget.playing);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => mine ? widget.onSelect(w.ayah) : widget.onOtherSurah(w.surah),
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: fontSize * 0.04),
-        decoration: lit
-            ? BoxDecoration(color: p.primarySoft, borderRadius: BorderRadius.circular(4))
-            : null,
-        child: Text(
-          w.glyph,
-          textDirection: TextDirection.rtl,
-          style: TextStyle(
-            fontFamily: family,
-            fontSize: fontSize,
-            height: 1.35,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-      ),
-    );
+class _HighlightPainter extends CustomPainter {
+  const _HighlightPainter({required this.rects, required this.scale, required this.color});
+
+  final List<Rect> rects;
+  final double scale;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = color;
+    for (final r in rects) {
+      canvas.drawRect(
+        Rect.fromLTRB(r.left * scale, r.top * scale, r.right * scale, r.bottom * scale),
+        paint,
+      );
+    }
   }
 
-  /// Width of a line's words at [fontSize], with the small gaps used for
-  /// short lines.
-  static final _widths = <String, double>{};
-  static double _natural(MushafLine line, String family, double fontSize) {
-    final text = line.words.map((w) => w.glyph).join();
-    final base = _widths.putIfAbsent('$family|$text', () {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: TextStyle(fontFamily: family, fontSize: 100)),
-        textDirection: TextDirection.rtl,
-      )..layout();
-      final w = painter.width;
-      painter.dispose();
-      return w;
-    });
-    return base * fontSize / 100 + (line.words.length - 1) * fontSize * 0.22;
-  }
+  @override
+  bool shouldRepaint(covariant _HighlightPainter old) =>
+      old.color != color || old.scale != scale || !listEquals(old.rects, rects);
 }
 
 class _StatusChip extends StatelessWidget {
@@ -275,7 +200,7 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fonts = MushafFonts.instance;
+    final fonts = MushafPages.instance;
     final text = failed
         ? (fonts.download == null
             ? context.tr('Mushaf not downloaded · showing text', 'المصحف غير محمّل · يُعرض النص')
@@ -328,8 +253,8 @@ Future<MushafDownload?> askMushafDownload(BuildContext context) {
               MushafDownload.all,
               Icons.download_for_offline_rounded,
               context.tr('The whole mushaf now', 'المصحف كاملًا الآن'),
-              context.tr('About 90 MB, takes a minute or two on Wi-Fi. Then everything works offline.',
-                  'حوالي ٩٠ ميجابايت، يستغرق دقيقة أو دقيقتين على الواي فاي. ثم يعمل كله بدون إنترنت.'),
+              context.tr('About 55 MB, takes a minute or two on Wi-Fi. Then everything works offline.',
+                  'حوالي ٥٥ ميجابايت، يستغرق دقيقة أو دقيقتين على الواي فاي. ثم يعمل كله بدون إنترنت.'),
             ),
             option(
               MushafDownload.pageByPage,
@@ -354,7 +279,7 @@ Future<MushafDownload?> askMushafDownload(BuildContext context) {
 /// Turns the mushaf view on or off; the first time, asks how to download.
 /// False if the user cancelled.
 Future<bool> toggleMushafView(BuildContext context) async {
-  final fonts = MushafFonts.instance;
+  final fonts = MushafPages.instance;
   if (fonts.view) {
     await fonts.setView(false);
     return true;
@@ -376,9 +301,9 @@ class MushafDownloadBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return ListenableBuilder(
-      listenable: MushafFonts.instance,
+      listenable: MushafPages.instance,
       builder: (context, _) {
-        final f = MushafFonts.instance;
+        final f = MushafPages.instance;
         if (!f.view || !f.downloadingAll) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
@@ -388,7 +313,7 @@ class MushafDownloadBar extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(3),
                   child: LinearProgressIndicator(
-                    value: f.downloaded / MushafLayout.pageCount,
+                    value: f.downloaded / MushafPages.pageCount,
                     minHeight: 4,
                     backgroundColor: p.border,
                   ),
@@ -396,8 +321,8 @@ class MushafDownloadBar extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                context.tr('Mushaf ${f.downloaded}/${MushafLayout.pageCount}',
-                    'المصحف ${context.n(f.downloaded)}/${context.n(MushafLayout.pageCount)}'),
+                context.tr('Mushaf ${f.downloaded}/${MushafPages.pageCount}',
+                    'المصحف ${context.n(f.downloaded)}/${context.n(MushafPages.pageCount)}'),
                 style: TextStyle(fontSize: 11, color: p.muted),
               ),
             ],
@@ -416,10 +341,10 @@ class MushafSettingsTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     return ListenableBuilder(
-      listenable: MushafFonts.instance,
+      listenable: MushafPages.instance,
       builder: (context, _) {
-        final f = MushafFonts.instance;
-        final total = MushafLayout.pageCount;
+        final f = MushafPages.instance;
+        final total = MushafPages.pageCount;
         String status;
         if (f.downloadingAll) {
           status = context.tr('Downloading the mushaf: ${f.downloaded} of $total pages',
@@ -477,8 +402,8 @@ class MushafSettingsTile extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
                     icon: const Icon(Icons.download_for_offline_rounded),
-                    label: Text(context.tr('Download the whole mushaf (about 90 MB)',
-                        'تحميل المصحف كاملًا (حوالي ٩٠ ميجابايت)')),
+                    label: Text(context.tr('Download the whole mushaf (about 55 MB)',
+                        'تحميل المصحف كاملًا (حوالي ٥٥ ميجابايت)')),
                     onPressed: () => f.setDownload(MushafDownload.all),
                   ),
                 ),
