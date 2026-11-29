@@ -389,6 +389,13 @@ class _SearchScreenState extends State<SearchScreen> {
     ),
     _page('/tools', Icons.grid_view_rounded, 'Tools', 'الأدوات', 'tools ادوات'),
     _page(
+      '/settings/credits',
+      Icons.volunteer_activism_rounded,
+      'Credits & sources',
+      'المصادر والشكر',
+      'credits sources about licence license مصادر شكر حول ترخيص',
+    ),
+    _page(
       '/tools/tasbeeh',
       Icons.touch_app_rounded,
       'Tasbeeh button',

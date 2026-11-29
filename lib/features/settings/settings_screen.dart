@@ -231,6 +231,20 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   _Section(context.tr('Companion mode', 'وضع الرفيق')),
                   const _Card(children: [CompanionTile()]),
+
+                  const SizedBox(height: 20),
+                  _Section(context.tr('About', 'حول التطبيق')),
+                  _Card(children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.volunteer_activism_outlined),
+                      title: Text(context.tr('Credits & sources', 'المصادر والشكر')),
+                      subtitle: Text(context.tr('Where the Quran, tafsir, hadith and more come from',
+                          'مصادر القرآن والتفسير والحديث وغيرها')),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.go('/settings/credits'),
+                    ),
+                  ]),
                 ],
               ),
             ),
