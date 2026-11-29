@@ -23,7 +23,12 @@ class PrayerCountdownService {
   static final instance = PrayerCountdownService._();
 
   static const serviceId = 7701;
-  static const channelId = 'prayer_countdown_fg';
+  /// Normal importance (but silent), so phones that hide silent
+  /// notifications on the lock screen still show the countdown there.
+  /// Android can't raise an existing channel's importance, hence the new id.
+  static const channelId = 'prayer_countdown_v2';
+  static const _oldChannelId = 'prayer_countdown_fg'; // was silent (low)
+  static const _kChannel = 'cd_channel_v1';
 
   static const _kTimes = 'cd_times_v1';
   static const _kArabic = 'cd_arabic_v1';
@@ -84,8 +89,10 @@ class PrayerCountdownService {
         channelDescription: arabic
             ? 'يعرض الوقت المتبقي للصلاة القادمة'
             : 'Shows the time left until the next prayer',
-        channelImportance: NotificationChannelImportance.LOW,
-        priority: NotificationPriority.LOW,
+        channelImportance: NotificationChannelImportance.DEFAULT,
+        priority: NotificationPriority.DEFAULT,
+        playSound: false,
+        enableVibration: false,
       ),
       iosNotificationOptions: const IOSNotificationOptions(),
       foregroundTaskOptions: ForegroundTaskOptions(
@@ -101,6 +108,13 @@ class PrayerCountdownService {
     final permission = await FlutterForegroundTask.checkNotificationPermission();
     if (permission != NotificationPermission.granted) {
       await FlutterForegroundTask.requestNotificationPermission();
+    }
+
+    // started before on the old channel: start again on the new one, then
+    // remove the old channel (Android refuses while the service uses it)
+    final channelChanged = prefs.getString(_kChannel) != channelId;
+    if (channelChanged && await FlutterForegroundTask.isRunningService) {
+      await FlutterForegroundTask.stopService();
     }
 
     final text = describeNext(list, arabic);
@@ -120,6 +134,18 @@ class PrayerCountdownService {
     // show it in the app's colours right away (the service does the same
     // every 30 seconds)
     await postStyled(text, dark: dark, arabic: arabic);
+
+    if (channelChanged) {
+      try {
+        await _plugin
+            ?.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            ?.deleteNotificationChannel(channelId: _oldChannelId);
+      } catch (_) {
+        // tried again next time
+        return;
+      }
+      await prefs.setString(_kChannel, channelId);
+    }
   }
 
   /// Texts for the notification, laid out like the card on the home screen.
@@ -209,8 +235,8 @@ class PrayerCountdownService {
         android: AndroidNotificationDetails(
           channelId,
           arabic ? 'العد التنازلي للصلاة' : 'Prayer countdown',
-          importance: Importance.low,
-          priority: Priority.low,
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
           ongoing: true,
           autoCancel: false,
           onlyAlertOnce: true,
