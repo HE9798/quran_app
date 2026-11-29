@@ -49,6 +49,7 @@ enum MushafEdition {
     downloadKey: 'mushaf_download_tajweed_v1',
     lines: (height: 40, margin: 25, right: 427, dx: 17, dy: 20, title: 140, top: 30, surahTop: 80),
     opening: (height: 30, margin: 100, right: 350, dx: 10, dy: 15, title: 140, top: 270, surahTop: 270),
+    keyTop: 679,
   );
 
   const MushafEdition({
@@ -60,6 +61,7 @@ enum MushafEdition {
     required this.downloadKey,
     required this.lines,
     required this.opening,
+    this.keyTop,
   });
 
   final String url;
@@ -71,6 +73,10 @@ enum MushafEdition {
   final int sizeMb;
   final String folder, downloadKey;
   final MushafMetrics lines, opening;
+
+  /// Where the colour key starts under the text (image pixels), if the pages
+  /// have one (from page 3 on).
+  final double? keyTop;
 }
 
 /// Where the text lines are on a page, in KSU's 456-wide coordinates.

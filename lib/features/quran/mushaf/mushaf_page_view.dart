@@ -12,6 +12,10 @@ import 'mushaf_pages.dart';
 /// recited verse are highlighted. At night the page is inverted (dark paper,
 /// light text); the tajweed mushaf keeps its colours, as they are the rules.
 ///
+/// Pinch (or double-tap) to zoom: the page stays zoomed, also on the next
+/// pages, until it is zoomed out. On the tajweed mushaf, tapping the colour
+/// key under the page opens it in a readable size.
+///
 /// Until the page's image is on the phone (page-by-page download without
 /// internet), [fallback] is shown instead: the same page in the text view.
 class MushafPrintedPage extends StatefulWidget {
@@ -27,6 +31,8 @@ class MushafPrintedPage extends StatefulWidget {
     required this.names,
     required this.bottomPadding,
     required this.fallback,
+    required this.zoom,
+    required this.zoomed,
   });
 
   final MushafEdition edition;
@@ -43,6 +49,12 @@ class MushafPrintedPage extends StatefulWidget {
   final Map<int, Surah> names;
   final double bottomPadding;
   final Widget fallback;
+
+  /// The zoom, shared by the reader's pages.
+  final TransformationController zoom;
+
+  /// The page is zoomed in: one finger moves the page (instead of turning it).
+  final bool zoomed;
 
   @override
   State<MushafPrintedPage> createState() => _MushafPrintedPageState();
@@ -129,15 +141,26 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
               height = c.maxHeight;
               width = height / ratio;
             }
+            final origin = Offset((c.maxWidth - width) / 2, (c.maxHeight - height) / 2);
             return SingleChildScrollView(
               padding: EdgeInsets.only(bottom: widget.bottomPadding),
               child: SizedBox(
                 height: c.maxHeight,
-                child: Center(
+                child: InteractiveViewer(
+                  transformationController: widget.zoom,
+                  minScale: 1,
+                  maxScale: 4,
+                  panEnabled: widget.zoomed,
                   child: SizedBox(
-                    width: width,
-                    height: height,
-                    child: _page(context, boxes, width / _edition.width),
+                    width: c.maxWidth,
+                    height: c.maxHeight,
+                    child: Center(
+                      child: SizedBox(
+                        width: width,
+                        height: height,
+                        child: _page(context, boxes, width / _edition.width, origin),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -148,7 +171,22 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
     );
   }
 
-  Widget _page(BuildContext context, List<MushafVerseBox> boxes, double scale) {
+  Offset? _doubleTapAt;
+
+  /// Double tap: zoom in there, or back out.
+  void _toggleZoom() {
+    final at = _doubleTapAt;
+    if (widget.zoomed || at == null) {
+      widget.zoom.value = Matrix4.identity();
+      return;
+    }
+    const s = 2.5;
+    widget.zoom.value = Matrix4.identity()
+      ..translateByDouble(-at.dx * (s - 1), -at.dy * (s - 1), 0, 1)
+      ..scaleByDouble(s, s, 1, 1);
+  }
+
+  Widget _page(BuildContext context, List<MushafVerseBox> boxes, double scale, Offset origin) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     Widget image = Image.file(
       _pages.file(_edition, widget.page),
@@ -171,8 +209,16 @@ class _MushafPrintedPageState extends State<MushafPrintedPage> {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onDoubleTapDown: (d) => _doubleTapAt = d.localPosition + origin,
+      onDoubleTap: _toggleZoom,
       onTapUp: (d) {
         final point = d.localPosition / scale;
+        // the colour key under the text
+        final key = _edition.keyTop;
+        if (key != null && widget.page > 2 && point.dy > key) {
+          showTajweedKey(context);
+          return;
+        }
         for (final b in boxes) {
           if (!b.contains(point)) continue;
           b.surah == widget.surah ? widget.onSelect(b.ayah) : widget.onOtherSurah(b.surah);
@@ -520,4 +566,79 @@ class MushafSettingsTile extends StatelessWidget {
       },
     );
   }
+}
+
+/// The colour key of the tajweed mushaf (Dar al-Ma'arifah), as printed under
+/// each page, in a readable size. Colours taken from the page images.
+const _tajweedKey = <(Color, String, String)>[
+  (Color(0xFF8B1A1A), 'مدّ ٦ حركات لزومًا', 'Madd: 6 counts, necessary'),
+  (Color(0xFFDD5919), 'مدّ ٢ أو ٤ أو ٦ جوازًا', 'Madd: 2, 4 or 6 counts, permissible'),
+  (Color(0xFFEB2B2F), 'مدّ واجب ٤ أو ٥ حركات', 'Madd: 4 or 5 counts, obligatory'),
+  (Color(0xFFF4AA8A), 'مدّ حركتان', 'Madd: 2 counts'),
+  (Color(0xFF14A019), 'إخفاء، ومواقع الغنّة (حركتان)', 'Ikhfa (hiding) and ghunna (nasal sound): 2 counts'),
+  (Color(0xFF9A9A9A), 'إدغام، وما لا يُلفظ', 'Idgham (merging) and letters not pronounced'),
+  (Color(0xFF0B2F55), 'تفخيم الراء', 'Heavy Ra (tafkheem)'),
+  (Color(0xFF39ADDD), 'قلقلة', 'Qalqala (echoing sound)'),
+];
+
+Future<void> showTajweedKey(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) {
+      final p = context.palette;
+      final arabic = context.isArabic;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                context.tr('Tajweed colours', 'ألوان التجويد'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              for (final (color, ar, en) in _tajweedKey)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.border),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              arabic ? ar : en,
+                              textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                            if (!arabic)
+                              Text(
+                                ar,
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(fontSize: 13, color: p.muted),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }

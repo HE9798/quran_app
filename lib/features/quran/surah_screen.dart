@@ -247,8 +247,19 @@ class _SurahReaderState extends State<_SurahReader> {
 
   void _onMushaf() {
     if (mounted && _mushaf.shown != _edition) {
+      _zoom.value = Matrix4.identity();
       setState(() => _edition = _mushaf.shown);
     }
+  }
+
+  /// Pinch zoom of the mushaf pages, shared by all of them, so it stays when
+  /// the page turns. While zoomed, swiping moves the page instead of turning it.
+  final _zoom = TransformationController();
+  bool _zoomed = false;
+
+  void _onZoom() {
+    final zoomed = _zoom.value.getMaxScaleOnAxis() > 1.01;
+    if (mounted && zoomed != _zoomed) setState(() => _zoomed = zoomed);
   }
 
   /// The verse being recited, only when it is in THIS surah.
@@ -280,6 +291,7 @@ class _SurahReaderState extends State<_SurahReader> {
     _lastAudioAyah = _playingVerse;
     _audio.addListener(_onAudio);
     _mushaf.addListener(_onMushaf);
+    _zoom.addListener(_onZoom);
 
     // remember where we are (after the first frame, not during build)
     WidgetsBinding.instance.addPostFrameCallback((_) => _saveLastRead());
@@ -296,6 +308,7 @@ class _SurahReaderState extends State<_SurahReader> {
   void dispose() {
     _audio.removeListener(_onAudio);
     _mushaf.removeListener(_onMushaf);
+    _zoom.dispose();
     _controller.dispose();
     for (final r in _recognizers.values) {
       r.dispose();
@@ -662,6 +675,7 @@ class _SurahReaderState extends State<_SurahReader> {
                     textDirection: TextDirection.rtl,
                     child: PageView.builder(
                       controller: _controller,
+                      physics: _zoomed && _mushafView ? const NeverScrollableScrollPhysics() : null,
                       onPageChanged: _onPageChanged,
                       itemCount: _total,
                       itemBuilder: (context, i) {
@@ -711,6 +725,8 @@ class _SurahReaderState extends State<_SurahReader> {
                           names: widget.names,
                           bottomPadding: panelOpen ? 320 : 0,
                           fallback: textPage,
+                          zoom: _zoom,
+                          zoomed: _zoomed,
                         );
                       },
                     ),
