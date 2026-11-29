@@ -239,13 +239,15 @@ class _SurahReaderState extends State<_SurahReader> {
   final _audio = QuranAudioController.instance;
   int? _lastAudioAyah;
 
-  /// The printed mushaf view instead of the text view (MushafPages).
+  /// The printed mushaf shown instead of the text view (MushafPages), or
+  /// null for the text view.
   final _mushaf = MushafPages.instance;
-  late bool _mushafView = _mushaf.view;
+  late MushafEdition? _edition = _mushaf.shown;
+  bool get _mushafView => _edition != null;
 
   void _onMushaf() {
-    if (mounted && _mushaf.view != _mushafView) {
-      setState(() => _mushafView = _mushaf.view);
+    if (mounted && _mushaf.shown != _edition) {
+      setState(() => _edition = _mushaf.shown);
     }
   }
 
@@ -603,13 +605,7 @@ class _SurahReaderState extends State<_SurahReader> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _BarButton(
-                    icon: _mushafView ? Icons.notes_rounded : Icons.auto_stories_rounded,
-                    tooltip: _mushafView
-                        ? context.tr('Text view', 'عرض النص')
-                        : context.tr('Mushaf view', 'عرض المصحف'),
-                    onPressed: () => toggleMushafView(context),
-                  ),
+                  const ReadingViewMenu(),
                   const SizedBox(width: 8),
                   ListenableBuilder(
                     listenable: _audio,
@@ -704,7 +700,8 @@ class _SurahReaderState extends State<_SurahReader> {
                         if (!_mushafView) return textPage;
                         final number = _pages[contentIndex].number;
                         return MushafPrintedPage(
-                          key: ValueKey('mushaf-$number'),
+                          key: ValueKey('mushaf-${_edition!.name}-$number'),
+                          edition: _edition!,
                           page: number,
                           surah: surah.number,
                           selected: _selected,
