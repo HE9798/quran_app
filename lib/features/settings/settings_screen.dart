@@ -217,11 +217,7 @@ class SettingsScreen extends StatelessWidget {
                           : null,
                     ),
                   ]),
-
-                  const SizedBox(height: 20),
-                  _Section(context.tr('Companion mode', 'وضع الرفيق')),
-                  const _Card(children: [CompanionTile()]),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Text(
                     context.tr(
                       'Times come from Aladhan, based on your location. The '
@@ -231,6 +227,10 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     style: TextStyle(fontSize: 12, color: p.muted),
                   ),
+
+                  const SizedBox(height: 20),
+                  _Section(context.tr('Companion mode', 'وضع الرفيق')),
+                  const _Card(children: [CompanionTile()]),
                 ],
               ),
             ),

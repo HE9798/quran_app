@@ -1,22 +1,31 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/settings/tr.dart';
 import '../tasbeeh/tasbeeh_widget.dart';
 import 'companion_widget.dart';
 import 'data/companion_store.dart';
 
-/// Settings: switch Companion mode on or off. Turning it on asks male / female.
+/// The companion's controls, in two places:
+/// - Settings ([CompanionTile.new]): the switch for Companion mode. Turning it
+///   on asks male / female and a name (the first time).
+/// - The Companion page ([CompanionTile.options]): show it again after it was
+///   hidden, the lock screen, and reset.
 class CompanionTile extends StatefulWidget {
-  const CompanionTile({super.key});
+  const CompanionTile({super.key}) : options = false;
+  const CompanionTile.options({super.key}) : options = true;
+
+  /// true = the Companion page's options, false = the Settings switch.
+  final bool options;
 
   @override
   State<CompanionTile> createState() => _CompanionTileState();
 }
 
 class _CompanionTileState extends State<CompanionTile> with WidgetsBindingObserver {
-  bool _on = false;
+  bool _on = CompanionStore.instance.active; // (refreshed right away)
   bool _hidden = false; // put away on the X, reminders kept
   bool _lock = true; //     companion on the lock screen
   bool _lockAllowed = true; // Android 14+: full-screen notifications allowed
@@ -182,7 +191,10 @@ class _CompanionTileState extends State<CompanionTile> with WidgetsBindingObserv
     if (ok != true) return;
     await CompanionWidget.stop();
     await CompanionStore.instance.resetIdentity();
-    if (mounted) setState(() => _on = false);
+    if (!mounted) return;
+    setState(() => _on = false);
+    // reset from the Companion page: there is no companion to show any more
+    if (widget.options) context.canPop() ? context.pop() : context.go('/');
   }
 
   @override
@@ -192,6 +204,7 @@ class _CompanionTileState extends State<CompanionTile> with WidgetsBindingObserv
       listenable: store,
       builder: (context, _) => Column(
         children: [
+          if (!widget.options)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.tr('Companion', 'الرفيق')),
@@ -206,7 +219,7 @@ class _CompanionTileState extends State<CompanionTile> with WidgetsBindingObserv
             value: _on,
             onChanged: _toggle,
           ),
-          if (_on && _hidden)
+          if (widget.options && _on && _hidden)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.visibility_outlined),
@@ -216,7 +229,7 @@ class _CompanionTileState extends State<CompanionTile> with WidgetsBindingObserv
                 if (await CompanionWidget.show() && mounted) setState(() => _hidden = false);
               },
             ),
-          if (_on) ...[
+          if (widget.options && _on) ...[
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(context.tr('Show on the lock screen', 'الظهور على شاشة القفل')),
@@ -241,7 +254,7 @@ class _CompanionTileState extends State<CompanionTile> with WidgetsBindingObserv
                 onTap: CompanionWidget.openLockPermission,
               ),
           ],
-          if (store.chosen)
+          if (widget.options && store.chosen)
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.restart_alt_rounded),

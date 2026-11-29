@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../core/settings/tr.dart';
 import '../../core/theme/app_palette.dart';
 import 'companion_sprite.dart';
+import 'companion_tile.dart';
 import 'data/companion_store.dart';
 
-/// The companion's own page. For now the companion only gives reminders (and
-/// its bubbles): prayer check-in, the streak, coins and the wardrobe come in
+/// The companion's own page: who it is, its options (show again, lock
+/// screen, reset; the on/off switch is in Settings). For now the companion
+/// only gives reminders (and its bubbles): prayer check-in, the streak, coins and the wardrobe come in
 /// a future update, so they are only listed here as "Coming soon", with
 /// nothing to tap. (The full sections are in git history, before this change.)
 class CompanionScreen extends StatefulWidget {
@@ -56,6 +58,16 @@ class _CompanionScreenState extends State<CompanionScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   _hero(context, p),
+                  const SizedBox(height: 14),
+                  _card(
+                    context,
+                    p,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: const Material(
+                      type: MaterialType.transparency,
+                      child: CompanionTile.options(),
+                    ),
+                  ),
                   for (final (en, ar) in const [
                     ('Prayer check-in', 'تسجيل الصلوات'),
                     ('Streak', 'الأيام المتتالية'),
