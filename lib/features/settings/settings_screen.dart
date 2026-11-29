@@ -6,7 +6,6 @@ import '../../core/settings/tr.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../companion/companion_tile.dart';
-import '../quran/mushaf/mushaf_page_view.dart';
 import '../tasbeeh/overlay_tile.dart';
 import '../tasbeeh/target_tile.dart';
 import '../tasbeeh/tasbeeh_widget.dart';
@@ -183,9 +182,6 @@ class SettingsScreen extends StatelessWidget {
                           'خيار الجهاز يتبع الوضع الفاتح أو الداكن في هاتفك.'),
                       style: TextStyle(fontSize: 12, color: context.palette.muted),
                     ),
-                    const _Gap(),
-                    _Label(context.tr('Quran reading view', 'طريقة عرض القرآن')),
-                    const MushafSettingsTile(),
                   ]),
 
                   // ----------------------------------------- notifications

@@ -388,9 +388,14 @@ Future<bool> setReadingView(BuildContext context, MushafEdition? e) async {
 }
 
 /// The reader's top-bar button: shows the current view and opens a menu to
-/// choose Text, Mushaf or Tajweed mushaf.
+/// choose Text, Mushaf or Tajweed mushaf. When a mushaf is shown and not all
+/// of it is on the phone, the menu also offers to download the rest (or to
+/// stop the download that is running).
 class ReadingViewMenu extends StatelessWidget {
   const ReadingViewMenu({super.key});
+
+  // menu values besides the views (-1 = text, 0.. = MushafEdition.index)
+  static const _download = 100, _stop = 101;
 
   @override
   Widget build(BuildContext context) {
@@ -399,13 +404,22 @@ class ReadingViewMenu extends StatelessWidget {
     return ListenableBuilder(
       listenable: MushafPages.instance,
       builder: (context, _) {
-        final current = MushafPages.instance.shown;
+        final pages = MushafPages.instance;
+        final current = pages.shown;
         // (an int, not the edition: PopupMenuButton treats a null value as
         // "nothing chosen")
         return PopupMenuButton<int>(
           tooltip: context.tr('Reading view', 'طريقة العرض'),
           position: PopupMenuPosition.under,
-          onSelected: (i) => setReadingView(context, i < 0 ? null : MushafEdition.values[i]),
+          onSelected: (i) {
+            if (i == _download && current != null) {
+              pages.setDownload(current, MushafDownload.all);
+            } else if (i == _stop && current != null) {
+              pages.cancelDownload(current);
+            } else {
+              setReadingView(context, i < 0 ? null : MushafEdition.values[i]);
+            }
+          },
           itemBuilder: (context) => [
             for (final e in <MushafEdition?>[null, ...MushafEdition.values])
               PopupMenuItem<int>(
@@ -419,6 +433,41 @@ class ReadingViewMenu extends StatelessWidget {
                   ],
                 ),
               ),
+            if (current != null && pages.downloadingAll(current)) ...[
+              const PopupMenuDivider(),
+              PopupMenuItem<int>(
+                value: _stop,
+                child: Row(
+                  children: [
+                    const Icon(Icons.stop_circle_outlined, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(context.tr(
+                        'Stop downloading (${pages.downloaded(current)}/${MushafPages.pageCount})',
+                        'إيقاف التحميل (${context.n(pages.downloaded(current))}/${context.n(MushafPages.pageCount)})',
+                      )),
+                    ),
+                  ],
+                ),
+              ),
+            ] else if (current != null && !pages.complete(current)) ...[
+              const PopupMenuDivider(),
+              PopupMenuItem<int>(
+                value: _download,
+                child: Row(
+                  children: [
+                    const Icon(Icons.download_for_offline_rounded, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(context.tr(
+                        'Download the whole mushaf (about ${current.sizeMb} MB)',
+                        'تحميل المصحف كاملًا (حوالي ${toArabicDigits('${current.sizeMb}')} ميجابايت)',
+                      )),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
           child: Container(
             width: 44,
@@ -473,95 +522,6 @@ class MushafDownloadBar extends StatelessWidget {
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-}
-
-/// Settings: Text, Mushaf or Tajweed mushaf in the reader, and the download
-/// of the chosen mushaf.
-class MushafSettingsTile extends StatelessWidget {
-  const MushafSettingsTile({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return ListenableBuilder(
-      listenable: MushafPages.instance,
-      builder: (context, _) {
-        final f = MushafPages.instance;
-        final e = f.shown;
-        const total = MushafPages.pageCount;
-        String status = '';
-        if (e != null) {
-          final done = f.downloaded(e);
-          if (f.downloadingAll(e)) {
-            status = context.tr('Downloading: $done of $total pages',
-                'جارٍ التحميل: ${context.n(done)} من ${context.n(total)} صفحة');
-          } else if (f.complete(e)) {
-            status = context.tr('The whole mushaf is downloaded and works offline.',
-                'المصحف كامل محمّل ويعمل بدون إنترنت.');
-          } else {
-            status = context.tr('$done of $total pages downloaded',
-                'تم تحميل ${context.n(done)} من ${context.n(total)} صفحة');
-          }
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: [
-                for (final v in <MushafEdition?>[null, ...MushafEdition.values])
-                  ButtonSegment(
-                    value: v?.index ?? -1,
-                    icon: Icon(readingViewIcon(v)),
-                    label: Text(
-                      v == MushafEdition.tajweed
-                          ? context.tr('Tajweed', 'التجويد')
-                          : readingViewName(context, v),
-                    ),
-                  ),
-              ],
-              selected: {e?.index ?? -1},
-              onSelectionChanged: (s) {
-                final i = s.first;
-                setReadingView(context, i < 0 ? null : MushafEdition.values[i]);
-              },
-            ),
-            const SizedBox(height: 6),
-            Text(
-              context.tr(
-                  'Mushaf shows the pages of the printed Madani mushaf; Tajweed shows them with the tajweed rules in colour.',
-                  'المصحف يعرض صفحات مصحف المدينة المطبوع، والتجويد يعرضها بألوان أحكام التجويد.'),
-              style: TextStyle(fontSize: 12, color: p.muted),
-            ),
-            if (e != null) ...[
-              const SizedBox(height: 10),
-              Text(status, style: TextStyle(fontSize: 13, color: p.muted)),
-              if (f.downloadingAll(e)) ...[
-                const SizedBox(height: 6),
-                LinearProgressIndicator(value: f.downloaded(e) / total, minHeight: 4),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: () => f.cancelDownload(e),
-                    child: Text(context.tr('Stop', 'إيقاف')),
-                  ),
-                ),
-              ] else if (!f.complete(e))
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.download_for_offline_rounded),
-                    label: Text(context.tr('Download the whole mushaf (about ${e.sizeMb} MB)',
-                        'تحميل المصحف كاملًا (حوالي ${toArabicDigits('${e.sizeMb}')} ميجابايت)')),
-                    onPressed: () => f.setDownload(e, MushafDownload.all),
-                  ),
-                ),
-            ],
-          ],
         );
       },
     );
