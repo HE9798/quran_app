@@ -106,6 +106,10 @@ Future<void> showAdhanVoiceSheet(BuildContext context) {
                   style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
                 const SizedBox(height: 8),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
                 for (final v in AdhanVoice.all)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -118,6 +122,10 @@ Future<void> showAdhanVoiceSheet(BuildContext context) {
                           : context.palette.muted,
                     ),
                     title: Text(v.label(context.isArabic)),
+                    subtitle: v.ownFajr
+                        ? null
+                        : Text(context.tr('Fajr: the Makkah Fajr adhan',
+                            'الفجر: أذان الفجر من الحرم المكي')),
                     onTap: () => s.setAdhanVoice(v.id),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -134,6 +142,9 @@ Future<void> showAdhanVoiceSheet(BuildContext context) {
                       ],
                     ),
                   ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

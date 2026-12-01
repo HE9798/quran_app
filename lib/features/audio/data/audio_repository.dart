@@ -6,7 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'reciter.dart';
 
 /// Audio from Al-Quran Cloud (https://alquran.cloud), the same API as the
-/// text. Every verse is a separate mp3 on its CDN (cdn.islamic.network),
+/// text, and for a few reciters it doesn't have, from EveryAyah
+/// (everyayah.com; see [Reciter.extra]). Every verse is a separate mp3,
 /// which is what lets us start from any verse.
 class AudioRepository {
   AudioRepository({http.Client? client}) : _client = client ?? http.Client();
@@ -56,12 +57,18 @@ class AudioRepository {
     final list = <Reciter>[
       for (final e in data)
         if ((e['identifier'] as String?)?.isNotEmpty ?? false)
-          Reciter(
-            id: e['identifier'] as String,
-            name: ((e['name'] ?? '') as String).trim(),
-            englishName: ((e['englishName'] ?? '') as String).trim(),
-          ),
+          // our own names for the ones we list first (the API's are short)
+          Reciter.byId(e['identifier'] as String) ??
+              Reciter(
+                id: e['identifier'] as String,
+                name: ((e['name'] ?? '') as String).trim(),
+                englishName: ((e['englishName'] ?? '') as String).trim(),
+              ),
     ];
+    // and the ones the API doesn't list
+    for (final r in Reciter.extra) {
+      if (!list.contains(r)) list.add(r);
+    }
     // the famous ones first, then the rest in the order of the API
     int rank(Reciter r) {
       final i = Reciter.fallbackList.indexOf(r);
@@ -79,6 +86,18 @@ class AudioRepository {
     final key = '$reciterId|$surah';
     final cached = _urlCache[key];
     if (cached != null) return cached;
+
+    final extra = Reciter.byId(reciterId);
+    if (extra != null && !extra.has(surah)) throw SurahNotRecorded(extra);
+    final folder = extra?.everyAyah;
+    if (folder != null) {
+      // EveryAyah: one file per verse, named by surah and verse (002255.mp3)
+      String three(int n) => n.toString().padLeft(3, '0');
+      return _urlCache[key] = [
+        for (var a = 1; a <= ayahCounts[surah - 1]; a++)
+          'https://everyayah.com/data/$folder/${three(surah)}${three(a)}.mp3',
+      ];
+    }
 
     final body = await _get('$_base/surah/$surah/$reciterId');
     final json = jsonDecode(body) as Map<String, dynamic>;

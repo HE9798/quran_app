@@ -218,6 +218,9 @@ class QuranAudioController extends ChangeNotifier {
       unawaited(_player.play()); // completes only when playback stops
     } catch (e) {
       if (token != _token) return;
+      // a partial recording without this surah: unload what was playing, so
+      // play doesn't resume the previous reciter's audio under this name
+      if (e is SurahNotRecorded) await _player.stop();
       error = e;
       loading = false;
       playing = false;
@@ -250,9 +253,19 @@ class QuranAudioController extends ChangeNotifier {
     if (surah != null && ayah > 1) await seekToAyah(ayah - 1);
   }
 
-  Future<void> nextSurah() => _goToSurah((surah?.number ?? 0) + 1);
+  Future<void> nextSurah() => _goToSurah(_recorded((surah?.number ?? 0) + 1, 1));
 
-  Future<void> previousSurah() => _goToSurah((surah?.number ?? 2) - 1);
+  Future<void> previousSurah() => _goToSurah(_recorded((surah?.number ?? 2) - 1, -1));
+
+  /// [from], or the next surah in [step]'s direction the reciter has (a
+  /// partial recording skips the ones it doesn't have). 0 or 115: none.
+  int _recorded(int from, int step) {
+    var n = from;
+    while (n >= 1 && n <= 114 && !activeReciter.has(n)) {
+      n += step;
+    }
+    return n;
+  }
 
   Future<void> _goToSurah(int number) async {
     if (number < 1 || number > 114) return;
@@ -341,8 +354,9 @@ class QuranAudioController extends ChangeNotifier {
       return;
     }
     final current = surah;
-    if (current != null && current.number < 114) {
-      _goToSurah(current.number + 1);
+    final next = current == null ? 115 : _recorded(current.number + 1, 1);
+    if (next <= 114) {
+      _goToSurah(next);
     } else {
       playing = false;
       notifyListeners();

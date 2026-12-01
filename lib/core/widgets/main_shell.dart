@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../settings/tr.dart';
+import '../../features/audio/audio_error.dart';
 import '../../features/audio/mini_player.dart';
 import '../../features/audio/quran_audio_controller.dart';
 import '../../features/tour/app_tour.dart';
@@ -33,16 +34,12 @@ class _MainShellState extends State<MainShell> {
 
   /// One place that tells the user when audio failed.
   void _onAudio() {
-    if (_audio.error == null || !mounted) return;
+    final error = _audio.error;
+    if (error == null || !mounted) return;
     _audio.clearError();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(context.tr(
-          "Couldn't play the recitation. Check your internet connection and try again.",
-          'تعذّر تشغيل التلاوة. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.',
-        )),
-      ));
+      ..showSnackBar(SnackBar(content: Text(audioErrorText(context, error))));
   }
 
   @override

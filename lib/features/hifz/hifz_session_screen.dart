@@ -12,6 +12,7 @@ import '../quran/data/surah_detail.dart';
 import '../companion/data/companion_store.dart';
 import 'data/hifz_store.dart';
 import '../audio/data/activity_reciters.dart';
+import '../audio/audio_error.dart';
 import '../audio/reciter_sheet.dart';
 import 'hifz_player.dart';
 
@@ -60,16 +61,12 @@ class _HifzSessionScreenState extends State<HifzSessionScreen> {
   }
 
   void _onPlayer() {
-    if (_player.error != null && mounted) {
+    final error = _player.error;
+    if (error != null && mounted) {
       _player.clearError();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(context.tr(
-            "Couldn't play the recitation. Check your internet connection and try again.",
-            'تعذّر تشغيل التلاوة. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.',
-          )),
-        ));
+        ..showSnackBar(SnackBar(content: Text(audioErrorText(context, error))));
     }
     if (mounted) setState(() {});
   }

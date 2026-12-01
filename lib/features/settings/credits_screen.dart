@@ -110,8 +110,14 @@ const _sections = <_S>[
     _C(
       'Recitations',
       'التلاوات',
-      'The reciters named in the app. Audio from Al-Quran Cloud (Islamic Network)',
-      'القرّاء المذكورون في التطبيق. الصوتيات من Al-Quran Cloud (Islamic Network)',
+      'The reciters named in the app. Audio from Al-Quran Cloud (Islamic Network), and for El-Minshawi (Mujawwad), Al-Banna and Mustafa Ismail from EveryAyah (everyayah.com)',
+      'القرّاء المذكورون في التطبيق. الصوتيات من Al-Quran Cloud (Islamic Network)، ولتلاوات المنشاوي (المجوّد) والبنا ومصطفى إسماعيل من EveryAyah (everyayah.com)',
+    ),
+    _C(
+      'Adhan recordings',
+      'تسجيلات الأذان',
+      'The muezzins named in the app. Recordings from the adhan-mp3 collection by Kiwifu (github.com/Kiwifu/adhan-mp3)',
+      'المؤذنون المذكورون في التطبيق. التسجيلات من مجموعة adhan-mp3 من Kiwifu (github.com/Kiwifu/adhan-mp3)',
     ),
   ]),
   _S('Tafsir and translation', 'التفسير والترجمة', [

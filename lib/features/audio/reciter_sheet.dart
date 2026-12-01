@@ -88,6 +88,10 @@ class _ReciterSheet extends StatelessWidget {
                         r.displayName(context.isArabic),
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
+                      // a partial recording says which surahs it has
+                      subtitle: r.partialNote(context.isArabic) == null
+                          ? null
+                          : Text(r.partialNote(context.isArabic)!),
                       trailing: selected
                           ? Icon(Icons.check_circle_rounded,
                               color: scheme.primary)
