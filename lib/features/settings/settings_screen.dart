@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/settings/app_settings.dart';
 import '../../core/settings/tr.dart';
@@ -14,6 +15,25 @@ import '../prayer_times/data/prayer_notifications.dart';
 /// page of each activity (Quran, Hifz, Khatma).
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  /// The public copy of docs/privacy-policy.html (Google Sites).
+  static final _privacyPolicy =
+      Uri.parse('https://sites.google.com/view/werdoftheday-privacy');
+
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final ok = await launchUrl(
+      _privacyPolicy,
+      mode: LaunchMode.externalApplication,
+    ).catchError((_) => false);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(
+              context.tr('Could not open the browser', 'تعذّر فتح المتصفح')),
+        ));
+    }
+  }
 
   Future<void> _setNotifications(BuildContext context, bool on) async {
     final settings = AppSettings.instance;
@@ -253,6 +273,15 @@ class SettingsScreen extends StatelessWidget {
                           'نظرة سريعة على مكان كل شيء')),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: AppTour.instance.start,
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.privacy_tip_outlined),
+                      title: Text(context.tr('Privacy policy', 'سياسة الخصوصية')),
+                      subtitle: Text(context.tr('What the app keeps and what it sends',
+                          'ما يحفظه التطبيق وما يرسله')),
+                      trailing: const Icon(Icons.open_in_new_rounded),
+                      onTap: () => _openPrivacyPolicy(context),
                     ),
                   ]),
                 ],
