@@ -27,6 +27,23 @@ Future<void> showReciterSheet(
   );
 }
 
+/// [list] in alphabetical order of the names shown (Arabic or English).
+/// Arabic ignores harakat, spaces and the forms of alef, so «عبد الله» and
+/// «عبدالرحمن» sort together.
+List<Reciter> sortedReciters(List<Reciter> list, bool arabic) {
+  String key(Reciter r) {
+    final name = r.displayName(arabic).toLowerCase();
+    if (!arabic) return name;
+    return name
+        .replaceAll(RegExp('[ً-ْٰـ ]'), '')
+        .replaceAll(RegExp('[إأآٱ]'), 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي');
+  }
+
+  return [...list]..sort((a, b) => key(a).compareTo(key(b)));
+}
+
 class _ReciterSheet extends StatelessWidget {
   const _ReciterSheet({this.current, this.onPick});
 
@@ -46,6 +63,7 @@ class _ReciterSheet extends StatelessWidget {
       child: ListenableBuilder(
         listenable: audio,
         builder: (context, _) {
+          final reciters = sortedReciters(audio.reciters, context.isArabic);
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,9 +79,9 @@ class _ReciterSheet extends StatelessWidget {
                 child: ListView.builder(
                   shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                  itemCount: audio.reciters.length,
+                  itemCount: reciters.length,
                   itemBuilder: (context, i) {
-                    final r = audio.reciters[i];
+                    final r = reciters[i];
                     final selected = r == (current ?? audio.reciter);
                     return ListTile(
                       shape: RoundedRectangleBorder(

@@ -54,16 +54,21 @@ class AudioRepository {
   List<Reciter> _parseReciters(String body) {
     final json = jsonDecode(body) as Map<String, dynamic>;
     final data = (json['data'] as List<dynamic>).cast<Map<String, dynamic>>();
+    // "ar.alafasy-2" is a second recording of "ar.alafasy": same name, so
+    // it gets a "(2)" to tell them apart
+    Reciter fromApi(Map<String, dynamic> e) {
+      final id = e['identifier'] as String;
+      final second = RegExp(r'^(.*)-2$').firstMatch(id)?.group(1);
+      final known = Reciter.byId(second ?? id);
+      final name = known?.name ?? ((e['name'] ?? '') as String).trim();
+      final english = known?.englishName ?? ((e['englishName'] ?? '') as String).trim();
+      if (second == null) return known ?? Reciter(id: id, name: name, englishName: english);
+      return Reciter(id: id, name: '$name (٢)', englishName: '$english (2)');
+    }
+
     final list = <Reciter>[
       for (final e in data)
-        if ((e['identifier'] as String?)?.isNotEmpty ?? false)
-          // our own names for the ones we list first (the API's are short)
-          Reciter.byId(e['identifier'] as String) ??
-              Reciter(
-                id: e['identifier'] as String,
-                name: ((e['name'] ?? '') as String).trim(),
-                englishName: ((e['englishName'] ?? '') as String).trim(),
-              ),
+        if ((e['identifier'] as String?)?.isNotEmpty ?? false) fromApi(e),
     ];
     // and the ones the API doesn't list
     for (final r in Reciter.extra) {
