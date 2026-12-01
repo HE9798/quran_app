@@ -25,9 +25,14 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-      children: const [
+    // built all at once, not lazily like a ListView: on short screens the
+    // header would be dropped when scrolled away, and the app tour couldn't
+    // find its buttons (Tools, Saved, Settings)
+    return const SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 24),
+      child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         _Header(),
         SizedBox(height: 16),
         TourTarget(id: 'home.search', child: _SearchBar()), // opens the search page
@@ -40,6 +45,7 @@ class HomeScreen extends StatelessWidget {
         SizedBox(height: 20),
         _HadithOfTheDay(),
       ],
+      ),
     );
   }
 }
