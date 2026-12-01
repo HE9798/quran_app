@@ -417,6 +417,20 @@ class _SurahReaderState extends State<_SurahReader> {
     if (!mounted) return;
     final verse = _playingVerse;
     setState(() {});
+    // the recitation went on into the next surah (this one ended, or "next"
+    // in the player): follow it there, if this screen was following it
+    final number = widget.detail.surah.number;
+    if (verse == null &&
+        _lastAudioAyah != null &&
+        !_leaving &&
+        _audio.surah?.number == number + 1) {
+      _leaving = true;
+      _lastAudioAyah = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onGoToSurah(number + 1, false);
+      });
+      return;
+    }
     if (verse == null || verse == _lastAudioAyah) return;
     _lastAudioAyah = verse;
     if (!_audio.playing) return;
