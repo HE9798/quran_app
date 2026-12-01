@@ -32,9 +32,12 @@ class SearchScreen extends StatefulWidget {
 
 /// Something that can be found: [key] is normalized text to match against.
 class _Entry {
-  const _Entry({required this.key, required this.build});
+  _Entry({required this.key, required this.build});
 
   final String key;
+
+  /// [key] without spaces, for words typed without one ("سورةالبقرة").
+  late final String compact = key.replaceAll(' ', '');
   final _Result Function(BuildContext context) build;
 }
 
@@ -449,20 +452,57 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // ------------------------------------------------------------- matching
 
+  /// Words people add that the entries don't have: "سورة البقرة", "surah
+  /// al-baqara", "ayat al-kursi". They are left out of the match (unless
+  /// nothing else was typed).
+  static const _filler = {
+    'سوره', 'سورت', 'surah', 'sura', 'surat', 'soorah', 'سور',
+  };
+
+  /// "سورهالبقره" -> "البقره", "surahbaqara" -> "baqara": the filler word
+  /// typed stuck to the name. Longest first, so "surah" isn't cut as "sura".
+  static const _fillerPrefixes = ['soorah', 'surah', 'surat', 'sura', 'سوره', 'سورت'];
+
+  static String _withoutFiller(String w) {
+    for (final f in _fillerPrefixes) {
+      if (w.startsWith(f) && w.length - f.length >= 3) return w.substring(f.length);
+    }
+    return w;
+  }
+
   List<_Entry> _matches(_Group group) {
-    final words = normalizeArabic(_query)
+    // Arabic-Indic digits (٢) count as numbers too
+    final query = _query.replaceAllMapped(
+      RegExp('[٠-٩]'),
+      (m) => '${m[0]!.codeUnitAt(0) - 0x0660}',
+    );
+    final all = normalizeArabic(query)
+        .replaceAll(RegExp(r'[-_.,،:؛]'), ' ')
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
         .toList();
-    if (words.isEmpty) return const [];
-    final number = int.tryParse(_query);
+    if (all.isEmpty) return const [];
+    final kept = [
+      for (final w in all)
+        if (!_filler.contains(w)) _withoutFiller(w),
+    ];
+    final words = kept.isEmpty ? all : kept;
+    final number = int.tryParse(words.join(' '));
+    // a word fits if it is in the entry, also with the entry's spaces left
+    // out (typed without a space); an English word ending in "h" also fits
+    // without it ("baqarah" -> "baqara", "fatihah" -> "fatiha")
+    bool inEntry(_Entry e, String w) => e.key.contains(w) || e.compact.contains(w);
+    bool has(_Entry e, String w) =>
+        inEntry(e, w) ||
+        (w.length > 4 && w.endsWith('h') && inEntry(e, w.substring(0, w.length - 1)));
     // a page shows if any real word fits ("zakat gold price" -> Zakat
     // calculator); everything else needs all the words
     final pageWords = words.where((w) => w.length >= 3).toList();
     bool fits(_Entry e) => switch (group) {
           _Group.surahs when number != null => e.key.startsWith('$number '),
-          _Group.pages => words.every(e.key.contains) || pageWords.any(e.key.contains),
-          _ => words.every(e.key.contains),
+          _Group.pages => words.every((w) => has(e, w)) ||
+              pageWords.any((w) => has(e, w)),
+          _ => words.every((w) => has(e, w)),
         };
     return [
       for (final e in _entries[group] ?? const <_Entry>[])
