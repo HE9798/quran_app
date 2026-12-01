@@ -1,4 +1,4 @@
-package com.example.quran
+package org.werdoftheday.app
 
 import android.content.Intent
 import android.net.Uri

@@ -1,4 +1,4 @@
-package com.example.quran
+package org.werdoftheday.app
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -9,7 +9,7 @@ import android.content.Intent
  * computer, exactly as a planned bubble alarm would, to test it on the lock
  * screen without waiting for a prayer time:
  *
- *   adb shell am broadcast -n com.example.quran/.CompanionDebugReceiver --es text "Hello"
+ *   adb shell am broadcast -n org.werdoftheday.app/.CompanionDebugReceiver --es text "Hello"
  */
 class CompanionDebugReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
