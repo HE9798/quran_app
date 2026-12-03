@@ -862,20 +862,6 @@ class _CompanionCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 1),
                         Text(details, style: TextStyle(fontSize: 13, color: p.muted)),
-                        const SizedBox(height: 4),
-                        // for now the companion only gives reminders
-                        Text(
-                          context.tr(
-                            'Customization and coins system are a work in progress and will come in future updates',
-                            'التخصيص ونظام العملات قيد التطوير وسيأتيان في تحديثات قادمة',
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.35,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
                       ],
                     ),
                   ),

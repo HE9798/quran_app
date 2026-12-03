@@ -69,7 +69,9 @@ class Reciter {
     if (!arabic) return initials;
     final words = name.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return initials;
-    return words.length == 1 ? words.first[0] : words.first[0] + words[1][0];
+    // skip the article: الأخضر gives أ, not ا (إا looked like "!!")
+    String first(String w) => w.startsWith('ال') && w.length > 2 ? w[2] : w[0];
+    return words.length == 1 ? first(words.first) : first(words.first) + first(words[1]);
   }
 
   Map<String, dynamic> toJson() => {

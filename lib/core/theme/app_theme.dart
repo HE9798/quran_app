@@ -80,6 +80,11 @@ class AppTheme {
       textTheme: textTheme,
       dividerColor: palette.border,
       extensions: <ThemeExtension<dynamic>>[palette],
+      // The default inactive track (secondaryContainer) all but vanished on
+      // the cream background, so only the thumb showed.
+      sliderTheme: SliderThemeData(
+        inactiveTrackColor: scheme.primary.withValues(alpha: 0.22),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         height: 72,
         backgroundColor: scheme.surface,
