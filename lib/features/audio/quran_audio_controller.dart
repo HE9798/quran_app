@@ -30,6 +30,7 @@ class QuranAudioController extends ChangeNotifier {
   bool _ready = false;
   int _token = 0; // newest play request wins
   bool _completionHandled = false;
+  int? _loaded; // the surah whose verses are in the player (null while loading)
 
   // ------------------------------------------------------------- state
 
@@ -134,7 +135,10 @@ class QuranAudioController extends ChangeNotifier {
     } catch (_) {}
 
     _player.currentIndexStream.listen((index) {
-      if (index != null && surah != null && ayah != index + 1) {
+      // only once this surah's verses are loaded: while another surah's
+      // list is still in the player, its index means nothing here
+      if (index != null && surah != null && _loaded == surah!.number &&
+          ayah != index + 1) {
         ayah = index + 1;
         notifyListeners();
       }
@@ -194,11 +198,13 @@ class QuranAudioController extends ChangeNotifier {
   }
 
   /// Same as [playSurah] but keeps the current activity and its voice.
-  Future<void> _play(Surah target, {int startAyah = 1}) async {
+  /// [start] false loads the surah without playing it (paused).
+  Future<void> _play(Surah target, {int startAyah = 1, bool start = true}) async {
     final token = ++_token;
     _completionHandled = false;
     error = null;
     surah = target;
+    _loaded = null;
     ayah = startAyah.clamp(1, target.ayahCount);
     loading = true;
     notifyListeners();
@@ -212,10 +218,16 @@ class QuranAudioController extends ChangeNotifier {
         initialIndex: (ayah - 1).clamp(0, urls.length - 1),
       );
       if (token != _token) return;
+      _loaded = target.number;
 
       await _player.setSpeed(speed);
       await _player.setLoopMode(repeatAyah ? LoopMode.one : LoopMode.off);
-      unawaited(_player.play()); // completes only when playback stops
+      if (start) {
+        unawaited(_player.play()); // completes only when playback stops
+      } else {
+        loading = false;
+        notifyListeners();
+      }
     } catch (e) {
       if (token != _token) return;
       // a partial recording without this surah: unload what was playing, so
@@ -299,11 +311,12 @@ class QuranAudioController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_reciterKey, jsonEncode(value.toJson()));
     } catch (_) {}
-    // already listening with the player's voice: continue from the same
-    // verse with the new one (an activity's audio keeps its own voice)
+    // a surah loaded with the player's voice: load it again in the new
+    // one from the same verse, playing only if it was playing (an
+    // activity's audio keeps its own voice)
     final current = surah;
     if (current != null && activity == null) {
-      await _play(current, startAyah: ayah);
+      await _play(current, startAyah: ayah, start: _player.playing);
     }
   }
 
@@ -314,7 +327,9 @@ class QuranAudioController extends ChangeNotifier {
     _activityVoice = value;
     notifyListeners();
     final current = surah;
-    if (current != null) await _play(current, startAyah: ayah);
+    if (current != null) {
+      await _play(current, startAyah: ayah, start: _player.playing);
+    }
   }
 
   Future<void> cycleSpeed() async {

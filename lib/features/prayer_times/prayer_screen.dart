@@ -112,9 +112,7 @@ class _PrayerScreenState extends State<PrayerScreen>
           children: [
             _Header(
               dateLine: _dateLine(context, c),
-              city: c.location?.city == 'Your location'
-                  ? context.tr('Your location', 'موقعك')
-                  : c.location?.city,
+              city: c.location?.cityFor(context.isArabic),
               busy: c.loading,
               onCityTap: () => c.load(refreshLocation: true),
             ),

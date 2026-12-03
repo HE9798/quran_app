@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,15 +14,36 @@ class UserLocation {
     required this.city,
     required this.country,
     required this.countryCode,
+    this.cityAr = '',
+    this.countryAr = '',
   });
+
+  /// Saved when the phone could not name the place.
+  static const unnamed = 'Your location';
 
   final double lat;
   final double lng;
   final String city; //        "Cairo"
   final String country; //     "Egypt"
   final String countryCode; // "EG" (may be empty if the lookup failed)
+  final String cityAr; //      "القاهرة" (empty if not looked up in Arabic)
+  final String countryAr; //   "مصر"
 
-  String get label => country.isEmpty ? city : '$city, $country';
+  /// The place name in the app's language.
+  String cityFor(bool arabic) {
+    if (city == unnamed) return arabic ? 'موقعك' : unnamed;
+    return arabic && cityAr.isNotEmpty ? cityAr : city;
+  }
+
+  String labelFor(bool arabic) {
+    final c = cityFor(arabic);
+    final n = arabic && countryAr.isNotEmpty ? countryAr : country;
+    return n.isEmpty ? c : (arabic ? '$c، $n' : '$c, $n');
+  }
+
+  bool sameNames(UserLocation other) =>
+      city == other.city && cityAr == other.cityAr &&
+      country == other.country && countryAr == other.countryAr;
 
   double distanceKmTo(UserLocation other) =>
       distanceKm(lat, lng, other.lat, other.lng);
@@ -32,6 +54,8 @@ class UserLocation {
         'city': city,
         'country': country,
         'cc': countryCode,
+        'cityAr': cityAr,
+        'countryAr': countryAr,
       };
 
   factory UserLocation.fromJson(Map<String, dynamic> json) => UserLocation(
@@ -40,6 +64,8 @@ class UserLocation {
         city: (json['city'] ?? '') as String,
         country: (json['country'] ?? '') as String,
         countryCode: (json['cc'] ?? '') as String,
+        cityAr: (json['cityAr'] ?? '') as String,
+        countryAr: (json['countryAr'] ?? '') as String,
       );
 }
 
@@ -107,42 +133,47 @@ class LocationService {
       position = last;
     }
 
-    var city = '';
-    var country = '';
-    var countryCode = '';
-    try {
-      final places = await Geocoding()
-          .placemarkFromCoordinates(
-        position.latitude,
-        position.longitude,
-      ).timeout(const Duration(seconds: 8));
-      if (places.isNotEmpty) {
-        final p = places.first;
-        city = _firstNotEmpty([
-          p.locality,
-          p.subAdministrativeArea,
-          p.administrativeArea,
-        ]);
-        country = p.country ?? '';
-        countryCode = (p.isoCountryCode ?? '').toUpperCase();
-      }
-    } catch (_) {
-      // No name is not a problem: the times only need the coordinates.
-    }
-    if (city.isEmpty) city = 'Your location';
+    // the name in English and in Arabic, so it follows the app's language
+    final en = await _name(position, const Locale('en'));
+    final ar = await _name(position, const Locale('ar'));
+    var city = en?.$1 ?? ar?.$1 ?? '';
+    if (city.isEmpty) city = UserLocation.unnamed;
 
     final location = UserLocation(
       lat: position.latitude,
       lng: position.longitude,
       city: city,
-      country: country,
-      countryCode: countryCode,
+      country: en?.$2 ?? ar?.$2 ?? '',
+      countryCode: en?.$3 ?? ar?.$3 ?? '',
+      cityAr: ar?.$1 ?? '',
+      countryAr: ar?.$2 ?? '',
     );
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, jsonEncode(location.toJson()));
     } catch (_) {}
     return location;
+  }
+
+  /// (city, country, country code) of [position] in [locale], or null.
+  /// No name is not a problem: the times only need the coordinates.
+  Future<(String, String, String)?> _name(Position position, Locale locale) async {
+    try {
+      final places = await Geocoding(locale: locale)
+          .placemarkFromCoordinates(position.latitude, position.longitude)
+          .timeout(const Duration(seconds: 8));
+      if (places.isEmpty) return null;
+      final p = places.first;
+      final city = _firstNotEmpty([
+        p.locality,
+        p.subAdministrativeArea,
+        p.administrativeArea,
+      ]);
+      if (city.isEmpty) return null;
+      return (city, (p.country ?? '').trim(), (p.isoCountryCode ?? '').toUpperCase());
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Opens the phone's settings so the user can switch on what is missing.

@@ -92,6 +92,10 @@ class PrayerController extends ChangeNotifier {
       if (fresh.distanceKmTo(old) > 10) {
         await _apply(fresh);
         notifyListeners();
+      } else if (!fresh.sameNames(old)) {
+        // same place, but now named in both languages (or renamed)
+        location = fresh;
+        notifyListeners();
       }
     } catch (_) {
       // keep showing the saved place

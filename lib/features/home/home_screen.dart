@@ -120,9 +120,7 @@ class _Header extends StatelessWidget {
                   final c = PrayerController.instance;
                   final parts = [
                     if (c.location != null)
-                      c.location!.city == 'Your location'
-                          ? context.tr('Your location', 'موقعك')
-                          : c.location!.city,
+                      c.location!.cityFor(context.isArabic),
                     if (c.today != null &&
                         c.today!.hijriFor(context.isArabic).isNotEmpty)
                       context.digits(c.today!.hijriFor(context.isArabic)),

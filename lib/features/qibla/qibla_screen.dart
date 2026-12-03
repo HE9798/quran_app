@@ -268,7 +268,7 @@ class _Body extends StatelessWidget {
             Expanded(
               child: _StatTile(
                 label: context.tr('Your location', 'موقعك'),
-                value: location.label,
+                value: location.labelFor(context.isArabic),
               ),
             ),
           ],
