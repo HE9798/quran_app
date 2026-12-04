@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: the same as data_extraction_rules.xml (cloud backup). -->
+<full-backup-content>
+    <exclude domain="file" path="mushaf_ksu_hafs/" />
+    <exclude domain="file" path="mushaf_ksu_tajweed/" />
+    <exclude domain="file" path="mushaf_v1/" />
+</full-backup-content>
