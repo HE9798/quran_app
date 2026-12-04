@@ -20,8 +20,77 @@ class MainActivity : AudioServiceActivity() {
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
     }
 
+    /** Opening the app from the adhan notification stops the adhan. */
+    private fun stopAdhanIfAsked(intent: Intent?) {
+        if (intent?.getBooleanExtra(AdhanService.EXTRA_STOP, false) == true) {
+            intent.removeExtra(AdhanService.EXTRA_STOP)
+            AdhanService.stopPlaying()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        stopAdhanIfAsked(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        stopAdhanIfAsked(intent)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // ---- the adhan player (its own volume)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "werd/adhan")
+            .setMethodCallHandler { call, result ->
+                val a = call.arguments as? Map<*, *>
+                fun settings() {
+                    val strings = mutableMapOf<String, String>()
+                    (a?.get("strings") as? Map<*, *>)?.forEach { (k, v) ->
+                        if (k is String && v is String) strings[k] = v
+                    }
+                    AdhanAlarms.setSettings(
+                        this,
+                        (a?.get("volume") as? Number)?.toFloat(),
+                        a?.get("vibrate") as? Boolean,
+                        (a?.get("accent") as? Number)?.toInt(),
+                        strings
+                    )
+                }
+                fun event(x: Map<*, *>): AdhanEvent? {
+                    val id = (x["id"] as? Number)?.toInt() ?: return null
+                    val at = (x["at"] as? Number)?.toLong() ?: 0L
+                    val res = x["res"] as? String ?: return null
+                    return AdhanEvent(id, at, x["title"] as? String ?: "", x["body"] as? String ?: "", res)
+                }
+                when (call.method) {
+                    // {volume?, vibrate?, accent?, strings?}
+                    "settings" -> {
+                        settings()
+                        result.success(null)
+                    }
+                    // {settings..., events: [{id, at, title, body, res}]}
+                    "schedule" -> {
+                        settings()
+                        val list = (a?.get("events") as? List<*>) ?: emptyList<Any>()
+                        AdhanAlarms.replaceAll(this, list.mapNotNull { (it as? Map<*, *>)?.let(::event) })
+                        result.success(null)
+                    }
+                    // {settings..., id, title, body, res}: play now, as at prayer time
+                    "test" -> {
+                        settings()
+                        val e = a?.let(::event)
+                        if (e != null) AdhanService.start(this, e, test = true)
+                        result.success(e != null)
+                    }
+                    "stop" -> {
+                        AdhanService.stopPlaying()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         // ---- companion mode
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "werd/companion")

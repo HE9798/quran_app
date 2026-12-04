@@ -9,6 +9,7 @@ import '../../athkar/data/athkar_models.dart';
 import '../../athkar/data/athkar_progress_store.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'adhan_player.dart';
 import 'adhan_voices.dart';
 import 'prayer_countdown_service.dart';
 import 'prayer_models.dart';
@@ -101,23 +102,18 @@ class PrayerNotifications {
     );
   }
 
-  /// Shows a notification now so the user can hear [voiceId] exactly as it
-  /// will sound at prayer time.
+  /// Plays [voiceId] now, exactly as it will sound at prayer time (same
+  /// player, same volume).
   Future<bool> testAdhan(String voiceId, {required bool fajr}) async {
     if (!await requestPermission()) return false;
     final arabic = AppSettings.instance.isArabic;
     final voice = AdhanVoice.byId(voiceId);
-    await _plugin.show(
-      id: 99999,
+    return AdhanPlayer.test(
+      res: fajr ? voice.fajrRes : voice.regularRes,
       title: arabic ? 'تجربة الأذان' : 'Adhan test',
       body: voice.label(arabic),
-      notificationDetails: _adhanDetails(
-        fajr: fajr,
-        voiceId: voiceId,
-        forceSound: true,
-      ),
+      accent: _accent,
     );
-    return true;
   }
 
   /// kind 3 = morning list, 4 = evening list
@@ -160,6 +156,19 @@ class PrayerNotifications {
   /// Replaces all reminders with the ones for [enabled] prayers.
   Future<void> reschedule(PrayerSchedule schedule, Set<Prayer> enabled) async {
     await init();
+    // With the adhan sound on, the app's own player gives the prayer
+    // notifications (see adhan_player.dart); they are collected here and
+    // always sent, so turning things off also removes the planned ones.
+    final adhans = <Map<String, Object>>[];
+    try {
+      await _reschedule(schedule, enabled, adhans);
+    } finally {
+      await AdhanPlayer.schedule(adhans, _accent);
+    }
+  }
+
+  Future<void> _reschedule(PrayerSchedule schedule, Set<Prayer> enabled,
+      List<Map<String, Object>> adhans) async {
     // Only the planned ones: cancelAll() would also remove the notifications
     // on screen, and removing an adhan that is playing stops its sound.
     await _plugin.cancelAllPendingNotifications();
@@ -240,14 +249,28 @@ class PrayerNotifications {
             10 +
             prayer.index;
 
+        final title = arabic ? prayer.arabic : prayer.english;
+        final body = prayer == Prayer.sunrise
+            ? (arabic ? 'الشمس تشرق الآن' : 'The sun is rising')
+            : (arabic
+                ? 'حان وقت صلاة ${prayer.arabic}'
+                : "It's time for ${prayer.english} prayer");
+        if (prayer != Prayer.sunrise && settings.adhanSound) {
+          final voice = AdhanVoice.byId(settings.adhanVoice);
+          adhans.add({
+            'id': id,
+            'at': time.millisecondsSinceEpoch,
+            'title': title,
+            'body': body,
+            'res': prayer == Prayer.fajr ? voice.fajrRes : voice.regularRes,
+          });
+          count++;
+          continue;
+        }
         await _plugin.zonedSchedule(
           id: id,
-          title: arabic ? prayer.arabic : prayer.english,
-          body: prayer == Prayer.sunrise
-              ? (arabic ? 'الشمس تشرق الآن' : 'The sun is rising')
-              : (arabic
-                  ? 'حان وقت صلاة ${prayer.arabic}'
-                  : "It's time for ${prayer.english} prayer"),
+          title: title,
+          body: body,
           scheduledDate: time,
           notificationDetails: prayer == Prayer.sunrise
               ? details

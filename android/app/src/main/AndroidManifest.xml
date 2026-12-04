@@ -108,6 +108,24 @@
                 android:value="Shows the time left until the next prayer" />
         </service>
 
+        <!-- The adhan at prayer time, played by the app at its own volume -->
+        <service
+            android:name=".AdhanService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
+        <receiver
+            android:name=".AdhanAlarmReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".AdhanBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+
         <!-- Quran audio in the notification bar -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"
