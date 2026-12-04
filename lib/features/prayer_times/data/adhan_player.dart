@@ -22,6 +22,9 @@ class AdhanPlayer {
         'channel_desc':
             ar ? 'أذان عند دخول وقت الصلاة' : 'The adhan when it is time to pray',
         'stop': ar ? 'إيقاف' : 'Stop',
+        'stop_hint': ar
+            ? 'اضغط زر الصوت أو اقلب الهاتف على وجهه للإيقاف'
+            : 'Press a volume button or turn the phone face down to stop',
       },
     };
   }

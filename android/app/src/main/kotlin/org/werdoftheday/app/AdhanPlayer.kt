@@ -10,15 +10,24 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.IntentFilter
 import android.graphics.BitmapFactory
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.VolumeProvider
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -280,7 +289,11 @@ class AdhanService : Service() {
         else Notification.Builder(this)
         base(this, builder, e).setOnlyAlertOnce(true)
         if (playing) {
+            val hint = AdhanAlarms.string(
+                this, "stop_hint", "Press a volume button or turn the phone face down to stop"
+            )
             builder.setOngoing(true)
+                .setStyle(Notification.BigTextStyle().bigText(e.body + "\n" + hint))
                 .setDeleteIntent(pending(ACTION_DISMISSED, 2))
             @Suppress("DEPRECATION")
             builder.addAction(
@@ -349,14 +362,106 @@ class AdhanService : Service() {
                 setVolume(volume, volume)
                 setOnCompletionListener { finish(removeNotification = false) }
                 setOnErrorListener { _, _, _ -> finish(removeNotification = false); true }
-                setOnPreparedListener { it.start() }
+                setOnPreparedListener {
+                    it.start()
+                    startStopTriggers()
+                }
                 prepareAsync()
             }
         }.isSuccess
         if (!ok) finish(removeNotification = false)
     }
 
+    // ---- ways to stop it without looking at the screen: a volume button
+    // (or a headset button), or turning the phone face down.
+
+    private var session: MediaSession? = null
+    private var volumeReceiver: BroadcastReceiver? = null
+    private var sensors: SensorManager? = null
+    private var startedAt = 0L
+    private var wasUp = false // seen not face down since the adhan started
+    private var downSince = 0L
+
+    private val flip = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val z = event.values[2] // about +9.8 face up, -9.8 face down
+            if (z > -3f) {
+                wasUp = true
+                downSince = 0L
+            } else if (z < -8f && wasUp) {
+                val now = SystemClock.elapsedRealtime()
+                if (downSince == 0L) downSince = now
+                else if (now - downSince >= 800) finish(removeNotification = false)
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    private fun startStopTriggers() {
+        if (event == null || session != null) return
+        startedAt = SystemClock.elapsedRealtime()
+
+        // Volume buttons go to the playing media session. With "remote"
+        // volume the session gets the button press instead of the phone
+        // changing its volume, even with the screen off.
+        runCatching {
+            session = MediaSession(this, "adhan").apply {
+                setPlaybackToRemote(object : VolumeProvider(VOLUME_CONTROL_RELATIVE, 100, 50) {
+                    override fun onAdjustVolume(direction: Int) = finish(removeNotification = false)
+                })
+                setCallback(object : MediaSession.Callback() {
+                    override fun onStop() = finish(removeNotification = false)
+                    override fun onPause() = finish(removeNotification = false)
+                })
+                setPlaybackState(
+                    PlaybackState.Builder()
+                        .setActions(PlaybackState.ACTION_STOP or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE)
+                        .setState(PlaybackState.STATE_PLAYING, 0L, 1f)
+                        .build()
+                )
+                isActive = true
+            }
+        }
+
+        // In case the phone changes its volume anyway (another app holds the
+        // volume buttons), that change stops the adhan too.
+        runCatching {
+            val r = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    if (SystemClock.elapsedRealtime() - startedAt > 1000) finish(removeNotification = false)
+                }
+            }
+            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED)
+            else registerReceiver(r, filter)
+            volumeReceiver = r
+        }
+
+        // face down
+        wasUp = false
+        downSince = 0L
+        runCatching {
+            val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+            val accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+            if (accel != null) {
+                sm.registerListener(flip, accel, SensorManager.SENSOR_DELAY_NORMAL)
+                sensors = sm
+            }
+        }
+    }
+
+    private fun stopStopTriggers() {
+        session?.let { runCatching { it.isActive = false; it.release() } }
+        session = null
+        volumeReceiver?.let { runCatching { unregisterReceiver(it) } }
+        volumeReceiver = null
+        sensors?.unregisterListener(flip)
+        sensors = null
+    }
+
     private fun release() {
+        stopStopTriggers()
         player?.let { runCatching { it.stop() }; it.release() }
         player = null
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
