@@ -9,6 +9,8 @@ import '../../athkar/data/athkar_models.dart';
 import '../../athkar/data/athkar_progress_store.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/update/app_update.dart';
+
 import 'adhan_player.dart';
 import 'adhan_voices.dart';
 import 'prayer_countdown_service.dart';
@@ -160,6 +162,12 @@ class PrayerNotifications {
     // notifications (see adhan_player.dart); they are collected here and
     // always sent, so turning things off also removes the planned ones.
     final adhans = <Map<String, Object>>[];
+    // the update prompt waits until after Dhuhr (see app_update.dart)
+    try {
+      await AppUpdate.saveDhuhrTimes([
+        for (final day in schedule.days) ?day.times[Prayer.dhuhr],
+      ]);
+    } catch (_) {}
     try {
       await _reschedule(schedule, enabled, adhans);
     } finally {

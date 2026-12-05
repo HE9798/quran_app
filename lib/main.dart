@@ -8,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tz_data;
 import 'core/router/app_router.dart';
 import 'core/settings/app_settings.dart';
 import 'core/theme/app_theme.dart';
+import 'core/update/app_update.dart';
 import 'features/audio/quran_audio_controller.dart';
 import 'features/audio/quran_audio_handler.dart';
 import 'features/hifz/data/hifz_store.dart';
@@ -57,6 +58,8 @@ Future<void> main() async {
     if (!WelcomeCover.visible.value) AppTour.instance.startIfFirstTime();
   });
   runApp(const QuranApp());
+  // once a day after Dhuhr, if a newer version is on Google Play
+  AppUpdate.instance.start();
 }
 
 /// The welcome message also shows when the app is opened again, not only at
@@ -104,6 +107,7 @@ class QuranApp extends StatelessWidget {
       listenable: settings,
       builder: (context, _) {
         return MaterialApp.router(
+          scaffoldMessengerKey: AppUpdate.instance.messengerKey,
           title: 'Quran',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
