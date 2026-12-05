@@ -139,7 +139,7 @@ class LocationService {
     var city = en?.$1 ?? ar?.$1 ?? '';
     if (city.isEmpty) city = UserLocation.unnamed;
 
-    final location = UserLocation(
+    var location = UserLocation(
       lat: position.latitude,
       lng: position.longitude,
       city: city,
@@ -148,6 +148,25 @@ class LocationService {
       cityAr: ar?.$1 ?? '',
       countryAr: ar?.$2 ?? '',
     );
+    // No names (no internet for the lookup): still the same place as last
+    // time, so keep its names and country. The country picks the prayer
+    // calculation method; without it the times would be off by minutes.
+    if (location.countryCode.isEmpty) {
+      final saved = await cached();
+      if (saved != null &&
+          saved.countryCode.isNotEmpty &&
+          saved.distanceKmTo(location) < 50) {
+        location = UserLocation(
+          lat: location.lat,
+          lng: location.lng,
+          city: saved.city,
+          country: saved.country,
+          countryCode: saved.countryCode,
+          cityAr: saved.cityAr,
+          countryAr: saved.countryAr,
+        );
+      }
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_key, jsonEncode(location.toJson()));

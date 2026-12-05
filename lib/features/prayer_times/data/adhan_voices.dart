@@ -39,3 +39,65 @@ class AdhanVoice {
   static AdhanVoice byId(String id) =>
       all.firstWhere((v) => v.id == id, orElse: () => all.first);
 }
+
+/// The adhan played at Fajr, chosen in its own list ("Fajr adhan"): every
+/// voice's Fajr recording, [extra] (recordings that exist only as a Fajr
+/// adhan), or the adhan voice's regular adhan ([regularId]). Until the user
+/// picks one, the adhan voice's own Fajr recording.
+class FajrAdhan {
+  const FajrAdhan(this.id, this.arabic, this.english, this.res);
+
+  final String id;
+  final String arabic;
+  final String english;
+
+  /// Android raw resource name (no extension).
+  final String res;
+
+  String label(bool isArabic) => isArabic ? arabic : english;
+
+  /// Fajr-only recordings. Alafasy (2): a second Fajr recording of his,
+  /// from a TV broadcast, the music before it cut off.
+  static const extra = [
+    FajrAdhan('alafasy_2', 'مشاري راشد العفاسي (٢)', 'Mishary Alafasy (2)',
+        'adhan_fajr_alafasy_2'),
+  ];
+
+  /// The choice "the adhan voice's regular adhan" (without «الصلاة خير من
+  /// النوم»), for those who prefer the same voice at every prayer.
+  static const regularId = 'regular';
+
+  /// Every choice: the voices that have their own Fajr recording, then
+  /// [extra].
+  static List<FajrAdhan> get all => [
+        for (final v in AdhanVoice.all)
+          if (v.ownFajr) FajrAdhan(v.id, v.arabic, v.english, v.fajrRes),
+        ...extra,
+      ];
+
+  /// Null for '' ("same as the adhan voice") or an id that no longer exists.
+  static FajrAdhan? byId(String id) {
+    if (id.isEmpty) return null;
+    for (final f in all) {
+      if (f.id == id) return f;
+    }
+    return null;
+  }
+
+  /// The Fajr adhan for these settings: the one chosen, or, never chosen,
+  /// the adhan voice's own Fajr recording (Makkah for a voice without one).
+  static FajrAdhan current(String voiceId, String fajrId) {
+    final voice = AdhanVoice.byId(voiceId);
+    if (fajrId == regularId) {
+      return FajrAdhan(regularId, '${voice.arabic} · الأذان العادي',
+          '${voice.english} · regular adhan', voice.regularRes);
+    }
+    final chosen = byId(fajrId);
+    if (chosen != null) return chosen;
+    return byId(voice.ownFajr ? voice.id : 'makkah')!;
+  }
+
+  /// The recording to play at Fajr for these settings.
+  static String resFor(String voiceId, String fajrId) =>
+      current(voiceId, fajrId).res;
+}

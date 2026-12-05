@@ -89,7 +89,10 @@ class PrayerController extends ChangeNotifier {
   Future<void> _checkForMove(UserLocation old) async {
     try {
       final fresh = await _locations.detect();
-      if (fresh.distanceKmTo(old) > 10) {
+      // moved, or the country is known now (it decides the calculation
+      // method: a lookup without internet leaves it empty)
+      if (fresh.distanceKmTo(old) > 10 ||
+          PrayerRepository.methodFor(fresh) != PrayerRepository.methodFor(old)) {
         await _apply(fresh);
         notifyListeners();
       } else if (!fresh.sameNames(old)) {

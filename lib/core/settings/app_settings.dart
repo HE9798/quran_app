@@ -20,6 +20,7 @@ class AppSettings extends ChangeNotifier {
   static const _kAdhanSound = 'set_adhan_sound_v1';
   static const _kAdhanVoice = 'set_adhan_voice_v1';
   static const _kAdhanVolume = 'set_adhan_volume_v1';
+  static const _kAdhanFajr = 'set_adhan_fajr_v1';
 
   static const minFontScale = 0.85;
   static const maxFontScale = 1.4;
@@ -40,6 +41,10 @@ class AppSettings extends ChangeNotifier {
   bool adhanSound = true; //      false = prayer notifications are silent
   String adhanVoice =
       'makkah'; // chosen adhan, independent of the Quran reciter
+
+  /// The adhan at Fajr (a FajrAdhan id). '' = the Fajr recording of
+  /// [adhanVoice].
+  String adhanFajr = '';
 
   /// The adhan's loudness, 0.1 to 1 of the phone's alarm volume.
   double adhanVolume = 1.0;
@@ -82,6 +87,7 @@ class AppSettings extends ChangeNotifier {
               (p.getBool(_kOldEvening) ?? false));
       adhanSound = p.getBool(_kAdhanSound) ?? adhanSound;
       adhanVoice = p.getString(_kAdhanVoice) ?? adhanVoice;
+      adhanFajr = p.getString(_kAdhanFajr) ?? adhanFajr;
       adhanVolume =
           (p.getDouble(_kAdhanVolume) ?? adhanVolume).clamp(minAdhanVolume, 1.0);
     } catch (_) {
@@ -156,6 +162,12 @@ class AppSettings extends ChangeNotifier {
     _prefsSafe((p) => p.setString(_kAdhanVoice, id));
   }
 
+  void setAdhanFajr(String id) {
+    adhanFajr = id;
+    _changed();
+    _prefsSafe((p) => p.setString(_kAdhanFajr, id));
+  }
+
   /// Not part of [reminderSignature]: the player reads it at prayer time,
   /// so the planned adhans don't need to be made again.
   void setAdhanVolume(double v) {
@@ -173,5 +185,5 @@ class AppSettings extends ChangeNotifier {
   /// Changes that need the phone's reminders to be created again.
   String get reminderSignature =>
       '$notifications|$vibration|$azkarAlarms|$languageCode|'
-      '$adhanSound|$adhanVoice|$followDevice|$darkMode';
+      '$adhanSound|$adhanVoice|$adhanFajr|$followDevice|$darkMode';
 }

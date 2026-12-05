@@ -83,7 +83,11 @@ class PrayerNotifications {
     }
 
     final voice = AdhanVoice.byId(voiceId ?? s.adhanVoice);
-    final res = fajr ? voice.fajrRes : voice.regularRes;
+    final res = !fajr
+        ? voice.regularRes
+        : voiceId == null
+            ? FajrAdhan.resFor(s.adhanVoice, s.adhanFajr)
+            : voice.fajrRes;
     return NotificationDetails(
       android: AndroidNotificationDetails(
         'adhan2_${res}_$v',
@@ -114,6 +118,18 @@ class PrayerNotifications {
       res: fajr ? voice.fajrRes : voice.regularRes,
       title: arabic ? 'تجربة الأذان' : 'Adhan test',
       body: voice.label(arabic),
+      accent: _accent,
+    );
+  }
+
+  /// Plays a Fajr adhan choice now, like [testAdhan].
+  Future<bool> testFajrAdhan(FajrAdhan choice) async {
+    if (!await requestPermission()) return false;
+    final arabic = AppSettings.instance.isArabic;
+    return AdhanPlayer.test(
+      res: choice.res,
+      title: arabic ? 'تجربة أذان الفجر' : 'Fajr adhan test',
+      body: choice.label(arabic),
       accent: _accent,
     );
   }
@@ -270,7 +286,9 @@ class PrayerNotifications {
             'at': time.millisecondsSinceEpoch,
             'title': title,
             'body': body,
-            'res': prayer == Prayer.fajr ? voice.fajrRes : voice.regularRes,
+            'res': prayer == Prayer.fajr
+                ? FajrAdhan.resFor(settings.adhanVoice, settings.adhanFajr)
+                : voice.regularRes,
           });
           count++;
           continue;
