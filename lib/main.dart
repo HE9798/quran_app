@@ -9,6 +9,7 @@ import 'core/router/app_router.dart';
 import 'core/settings/app_settings.dart';
 import 'core/theme/app_theme.dart';
 import 'core/update/app_update.dart';
+import 'features/audio/data/audio_downloads.dart';
 import 'features/audio/quran_audio_controller.dart';
 import 'features/audio/quran_audio_handler.dart';
 import 'features/hifz/data/hifz_store.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   await HadithBookmarkStore.instance.load(); // saved ahadeeth
   await ReadingSources.instance
       .load(); // chosen tafsir / translation (lists refresh in the background)
+  await AudioDownloads.instance.load(); // surahs saved for offline listening
   try {
     await QuranAudioController.instance.init(); // saved reciter + player
   } catch (_) {}

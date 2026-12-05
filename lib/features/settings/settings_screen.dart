@@ -6,6 +6,7 @@ import '../../core/settings/app_settings.dart';
 import '../../core/settings/tr.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../audio/data/audio_downloads.dart';
 import '../companion/companion_tile.dart';
 import '../tour/app_tour.dart';
 import '../prayer_times/data/prayer_notifications.dart';
@@ -254,6 +255,10 @@ class SettingsScreen extends StatelessWidget {
                   const _Card(children: [CompanionTile()]),
 
                   const SizedBox(height: 20),
+                  _Section(context.tr('Downloads', 'التنزيلات')),
+                  const _Card(children: [_AudioDownloadsTile()]),
+
+                  const SizedBox(height: 20),
                   _Section(context.tr('About', 'حول التطبيق')),
                   _Card(children: [
                     ListTile(
@@ -353,6 +358,99 @@ class _Card extends StatelessWidget {
           children: children,
         ),
       ),
+    );
+  }
+}
+
+/// How many surahs are downloaded for offline listening, the space they
+/// take, and a button to remove them all.
+class _AudioDownloadsTile extends StatefulWidget {
+  const _AudioDownloadsTile();
+
+  @override
+  State<_AudioDownloadsTile> createState() => _AudioDownloadsTileState();
+}
+
+class _AudioDownloadsTileState extends State<_AudioDownloadsTile> {
+  final _downloads = AudioDownloads.instance;
+  int? _bytes;
+  int _counted = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _downloads.addListener(_changed);
+    _changed();
+  }
+
+  @override
+  void dispose() {
+    _downloads.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (_downloads.count == _counted) return;
+    _counted = _downloads.count;
+    _downloads.bytesUsed().then((b) {
+      if (mounted) setState(() => _bytes = b);
+    });
+    if (mounted) setState(() {});
+  }
+
+  String _size(BuildContext context, int bytes) {
+    final mb = bytes / (1024 * 1024);
+    final text = mb >= 1024
+        ? '${(mb / 1024).toStringAsFixed(1)} ${context.tr('GB', 'غيغابايت')}'
+        : '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} ${context.tr('MB', 'ميغابايت')}';
+    return context.digits(text);
+  }
+
+  Future<void> _deleteAll() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(c.tr('Remove all downloads?', 'حذف كل التنزيلات؟')),
+        content: Text(c.tr(
+          'Every downloaded surah, in every voice, will need the internet again.',
+          'ستحتاج كل السور المنزّلة، بكل الأصوات، إلى الإنترنت مرة أخرى.',
+        )),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(c.tr('Cancel', 'إلغاء')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(c.tr('Remove all', 'حذف الكل')),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await _downloads.deleteAll();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _downloads.count;
+    final bytes = _bytes;
+    final subtitle = count == 0
+        ? context.tr(
+            'None yet. Tap the download button next to a surah to listen without internet.',
+            'لا يوجد بعد. اضغط زر التنزيل بجانب السورة لتستمع دون إنترنت.')
+        : context.digits(context.tr(
+            '$count ${count == 1 ? 'surah' : 'surahs'}${bytes == null ? '' : ' · ${_size(context, bytes)}'}',
+            '$count ${count == 2 ? 'سورتان' : count <= 10 && count > 2 ? 'سور' : 'سورة'}${bytes == null ? '' : ' · ${_size(context, bytes)}'}'));
+    return ListTile(
+      leading: const Icon(Icons.download_for_offline_outlined),
+      title: Text(context.tr('Downloaded recitations', 'التلاوات المنزّلة')),
+      subtitle: Text(subtitle),
+      trailing: count == 0
+          ? null
+          : TextButton(
+              onPressed: _deleteAll,
+              child: Text(context.tr('Remove all', 'حذف الكل')),
+            ),
     );
   }
 }

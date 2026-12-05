@@ -4,4 +4,5 @@
     <exclude domain="file" path="mushaf_ksu_hafs/" />
     <exclude domain="file" path="mushaf_ksu_tajweed/" />
     <exclude domain="file" path="mushaf_v1/" />
+    <exclude domain="file" path="audio_v1/" />
 </full-backup-content>

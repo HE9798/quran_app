@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Android 12+. The Google cloud backup stops for the whole app once it is
-  over 25 MB, so the downloaded mushaf pages (about 75 MB each edition) are
-  left out of it; they download again. Progress (hifz, khatma, bookmarks,
+  over 25 MB, so the downloaded mushaf pages (about 75 MB each edition) and
+  the surahs downloaded to listen offline are left out of it; the pages
+  download again by themselves, the surahs when the user asks. Progress (hifz, khatma, bookmarks,
   settings) is small and stays in. A direct phone-to-phone transfer has no
   limit, so it takes everything.
 -->
@@ -11,5 +12,6 @@
         <exclude domain="file" path="mushaf_ksu_hafs/" />
         <exclude domain="file" path="mushaf_ksu_tajweed/" />
         <exclude domain="file" path="mushaf_v1/" />
+        <exclude domain="file" path="audio_v1/" />
     </cloud-backup>
 </data-extraction-rules>

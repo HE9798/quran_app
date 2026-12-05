@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/settings/tr.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import 'download_button.dart';
 import 'quran_audio_controller.dart';
 import 'reciter_sheet.dart';
 import 'sleep_timer_sheet.dart';
@@ -267,6 +268,11 @@ class PlayerScreen extends StatelessWidget {
                                     : null,
                                 icon: const Icon(Icons.bedtime_rounded),
                                 label: Text(sleepLabel(context, audio)),
+                              ),
+                              AudioDownloadButton(
+                                reciter: audio.activeReciter,
+                                surah: surah.number,
+                                compact: false,
                               ),
                             ],
                           ),

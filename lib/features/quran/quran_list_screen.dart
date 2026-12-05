@@ -6,6 +6,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/error_view.dart';
 import '../../core/widgets/home_back_button.dart';
+import '../audio/download_button.dart';
 import '../audio/quran_audio_controller.dart';
 import '../audio/reciter_sheet.dart';
 import 'data/quran_repository.dart';
@@ -334,6 +335,14 @@ class _SurahTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
+                // download in the player's voice, to listen offline
+                ListenableBuilder(
+                  listenable: QuranAudioController.instance,
+                  builder: (context, _) => AudioDownloadButton(
+                    reciter: QuranAudioController.instance.reciter,
+                    surah: surah.number,
+                  ),
+                ),
                 ListenableBuilder(
                   listenable: QuranAudioController.instance,
                   builder: (context, _) {

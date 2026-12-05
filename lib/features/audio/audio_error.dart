@@ -14,7 +14,7 @@ String audioErrorText(BuildContext context, Object? error) {
     );
   }
   return context.tr(
-    "Couldn't play the recitation. Check your internet connection and try again.",
-    'تعذّر تشغيل التلاوة. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.',
+    "Couldn't play the recitation. Check your internet connection and try again. Downloaded surahs play without internet.",
+    'تعذّر تشغيل التلاوة. تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى. السور المنزّلة تعمل دون إنترنت.',
   );
 }

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../quran/data/quran_repository.dart';
 import '../quran/data/surah.dart';
+import 'data/audio_downloads.dart';
 import 'data/audio_repository.dart';
 import 'data/reciter.dart';
 
@@ -210,12 +211,20 @@ class QuranAudioController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final urls = await _audio.getSurahUrls(target.number, activeReciter.id);
+      // downloaded: from the phone, no internet needed
+      final local = AudioDownloads.instance.files(activeReciter, target.number);
+      final sources = local != null
+          ? [for (final path in local) AudioSource.file(path)]
+          : [
+              for (final url in await _audio.getSurahUrls(
+                  target.number, activeReciter.id))
+                AudioSource.uri(Uri.parse(url)),
+            ];
       if (token != _token) return; // another request started meanwhile
 
       await _player.setAudioSources(
-        [for (final url in urls) AudioSource.uri(Uri.parse(url))],
-        initialIndex: (ayah - 1).clamp(0, urls.length - 1),
+        sources,
+        initialIndex: (ayah - 1).clamp(0, sources.length - 1),
       );
       if (token != _token) return;
       _loaded = target.number;
