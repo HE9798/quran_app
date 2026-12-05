@@ -1,23 +1,32 @@
 /// The adhan voices the user can choose for prayer notifications.
 ///
 /// Android can only play a notification sound from a file inside the app, so
-/// these recordings are bundled in android/app/src/main/res/raw/. They come
-/// from the public Kiwifu/adhan-mp3 collection on GitHub. A voice with its
-/// own Fajr recording (it contains «الصلاة خير من النوم») uses it; the others
-/// use the Makkah Fajr adhan at Fajr, so that phrase is never missing.
+/// these recordings are bundled in android/app/src/main/res/raw/. Most come
+/// from the public Kiwifu/adhan-mp3 collection on GitHub; Alafasy's second
+/// Fajr adhan and Tubar (2) from YouTube uploads. At Fajr a voice uses its
+/// own Fajr recording (it contains «الصلاة خير من النوم»), else [fajrOf]'s,
+/// else Makkah's, unless the user picks another one (see [FajrAdhan]).
 class AdhanVoice {
-  const AdhanVoice(this.id, this.arabic, this.english, {this.ownFajr = true});
+  const AdhanVoice(this.id, this.arabic, this.english,
+      {this.ownFajr = true, this.fajrOf});
 
   final String id;
   final String arabic;
   final String english;
 
-  /// Has its own Fajr recording. If not, Fajr uses the Makkah one.
+  /// Has its own Fajr recording. If not, Fajr uses [fajrOf]'s, or Makkah's.
   final bool ownFajr;
+
+  /// Another voice whose Fajr recording this one uses at Fajr (a second
+  /// recording of the same muezzin uses his first one's).
+  final String? fajrOf;
+
+  /// The voice whose Fajr recording is played at Fajr by default.
+  String get fajrId => ownFajr ? id : (fajrOf ?? 'makkah');
 
   /// Android raw resource names (no extension).
   String get regularRes => 'adhan_$id';
-  String get fajrRes => ownFajr ? 'adhan_${id}_fajr' : 'adhan_makkah_fajr';
+  String get fajrRes => 'adhan_${fajrId}_fajr';
 
   String label(bool isArabic) => isArabic ? arabic : english;
 
@@ -28,6 +37,9 @@ class AdhanVoice {
     AdhanVoice('abdulbasit', 'عبد الباسط عبد الصمد', 'Abdulbasit Abdusamad'),
     AdhanVoice('kuwait', 'أذان الكويت', 'Kuwait'),
     AdhanVoice('tubar', 'نصر الدين طوبار', 'Nasr al-Din Tubar'),
+    // a 1960 recording in old Cairo
+    AdhanVoice('tubar_2', 'نصر الدين طوبار (٢)', 'Nasr al-Din Tubar (2)',
+        ownFajr: false, fajrOf: 'tubar'),
     AdhanVoice('minshawi', 'محمد صديق المنشاوي', 'Mohamed Siddiq El-Minshawi', ownFajr: false),
     AdhanVoice('rifaat', 'محمد رفعت', 'Muhammad Rifaat', ownFajr: false),
     AdhanVoice('banna', 'محمود علي البنا', 'Mahmoud Ali Al-Banna', ownFajr: false),
@@ -94,7 +106,7 @@ class FajrAdhan {
     }
     final chosen = byId(fajrId);
     if (chosen != null) return chosen;
-    return byId(voice.ownFajr ? voice.id : 'makkah')!;
+    return byId(voice.fajrId)!;
   }
 
   /// The recording to play at Fajr for these settings.
